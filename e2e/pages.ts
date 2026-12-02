@@ -11,6 +11,7 @@ import type { Tenant } from "./tenants";
 export type PageCase = { url: (t: Tenant) => string; fixme?: string };
 
 export const businessPages: PageCase[] = [
+  { url: (t) => `/project/?id=${t.projectId}#live-view` },
   { url: () => "/instances/tickTick.php" },
   { url: () => "/taskPlanning/" },
   { url: (t) => `/project/?id=${t.projectId}#task-planning-view` },

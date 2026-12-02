@@ -1,6 +1,6 @@
 import { execFileSync } from "child_process";
 import { randomBytes } from "crypto";
-import type { Page } from "@playwright/test";
+import type { Page, Locator } from "@playwright/test";
 import { cacheCdn } from "../cdn";
 import { dbQuery, expect, test as tenantTest, type Session } from "../tenants";
 import { releasedStatus } from "../projects";
@@ -9,6 +9,11 @@ const endpoint = "/api/projects/shiftPlanning.php";
 const projectPage = (project: number) => "/project/?id=" + project + "#shift-planning-view";
 const exportPage = (project: number) => "/project/shiftPlanningExport.php?id=" + project;
 const key = () => randomBytes(16).toString("hex");
+
+async function editShift(schedule: Locator, name: RegExp) {
+  const id = await schedule.getByRole("button", { name }).getAttribute("data-shift");
+  await schedule.locator('[data-edit-shift="' + id + '"]').click();
+}
 
 async function browser(page: Page, session: Session) {
   await page.context().addCookies((await session.request.storageState()).cookies);
@@ -181,7 +186,7 @@ test("project editor searches, copies, changes and saves assignments across days
   await editor.getByLabel("Treffpunkt").fill("Bühnentür");
   await editor.getByRole("button", { name: "Speichern", exact: true }).click();
   const schedule = page.getByRole("region", { name: "Schichtplanung", exact: true });
-  await schedule.getByRole("button", { name: /09:00.*Aufbau/ }).click();
+  await editShift(schedule, /09:00.*Aufbau/);
   await page.getByRole("button", { name: "Duplizieren", exact: true }).click();
   const duplicate = page.getByRole("dialog", { name: "Schicht duplizieren" });
   await expect(duplicate.getByText(/Überschneidung:/)).toBeVisible();
@@ -202,7 +207,7 @@ test("project editor searches, copies, changes and saves assignments across days
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await schedule.getByRole("button", { name: "Alle Tage" }).click();
   await page.screenshot({ path: testInfo.outputPath("shift-mobile.png"), fullPage: true });
-  await schedule.getByRole("button", { name: /Generalprobe/ }).click();
+  await editShift(schedule, /Generalprobe/);
   await expect(page.getByLabel("Aufgabe oder Rolle für " + member.name)).toHaveValue("FOH Ton");
   await expect(page.getByLabel("Treffpunkt")).toHaveValue("Bühnentür");
   await expect(page.getByLabel("Bezeichnung")).toBeFocused();
@@ -218,11 +223,11 @@ test("project editor searches, copies, changes and saves assignments across days
   await editor.getByLabel("Besetzung übernehmen").selectOption(String(source));
   await expect(editor.getByLabel("Aufgabe oder Rolle für " + member.name)).toHaveValue("FOH Ton");
   await editor.getByRole("button", { name: "Speichern", exact: true }).click();
-  await schedule.getByRole("button", { name: /Abbau/ }).click();
+  await editShift(schedule, /Abbau/);
   await page.getByRole("dialog").locator(".select2-selection__choice__remove").click();
   await page.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(schedule.getByRole("button", { name: /Abbau.*Unbesetzt/ })).toBeVisible();
-  await schedule.getByRole("button", { name: /Abbau/ }).click();
+  await editShift(schedule, /Abbau/);
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Löschen", exact: true }).click();
   await expect(schedule.getByRole("button", { name: /Abbau/ })).toHaveCount(0);

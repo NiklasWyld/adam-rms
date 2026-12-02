@@ -7,6 +7,7 @@ require_once __DIR__ . '/../api/projects/data.php'; //Where most of the data com
 //AuditLog
 $DBLIB->where("auditLog.auditLog_deleted", 0);
 $DBLIB->where("auditLog.projects_id", $PAGEDATA['project']['projects_id']);
+$DBLIB->where("auditLog.auditLog_actionType", "LIVE-ATTENDANCE", "!=");
 $DBLIB->where("auditLog.auditLog_actionTable", "projects"); //TODO show more in the log but for now only project stuff
 $DBLIB->join("users", "auditLog.users_userid=users.users_userid", "LEFT");
 $DBLIB->orderBy("auditLog.auditLog_timestamp", "DESC");
@@ -127,6 +128,21 @@ $DBLIB->where("userInstances.userInstances_deleted",  0);
 $DBLIB->where("(userInstances.userInstances_archived IS NULL OR userInstances.userInstances_archived >= '" . date('Y-m-d H:i:s') . "')");
 $PAGEDATA['potentialProjectManagers'] = $DBLIB->get('users', null, ["users.users_name1", "users.users_name2", "users.users_userid"]);
 
+
+// The live workspace uses the same session, project and permission model as every project tab.
+$_SESSION['projectOperationsCsrf'] ??= bin2hex(random_bytes(32));
+$PAGEDATA['operationsConfig'] = [
+    'project' => (int)$PAGEDATA['project']['projects_id'], 'instance' => (int)$AUTH->data['instance']['instances_id'], 'user' => (int)$AUTH->data['users_userid'],
+    'csrf' => $_SESSION['projectOperationsCsrf'], 'crewView' => $AUTH->instancePermissionCheck('PROJECTS:PROJECT_CREW:VIEW'),
+    'managerName' => trim(($PAGEDATA['project']['users_name1'] ?? '') . ' ' . ($PAGEDATA['project']['users_name2'] ?? '')),
+    'shiftEdit' => $AUTH->instancePermissionCheck('PROJECTS:PROJECT_CREW:CREATE') && $AUTH->instancePermissionCheck('PROJECTS:PROJECT_CREW:EDIT'),
+    'timeZone' => $CONFIG['TIMEZONE'] ?: 'Europe/Berlin', 'session' => $CONFIG['ROOTURL'] . '/api/login/session.php',
+    'endpoints' => [
+        'attendance' => $CONFIG['ROOTURL'] . '/api/projects/attendance.php', 'material' => $CONFIG['ROOTURL'] . '/api/projects/assets/operations.php',
+        'tasks' => $CONFIG['ROOTURL'] . '/api/taskPlanning/action.php', 'note' => $CONFIG['ROOTURL'] . '/api/projects/newQuickComment.php',
+        'comments' => $CONFIG['ROOTURL'] . '/api/projects/getComments.php?recent=1',
+    ],
+];
 
 //Edit Options - can create sub projects?
 $PAGEDATA['canCreateSubProjects'] = $bCMS->instanceHasProjectCapacity($AUTH->data['instance']['instances_id']);

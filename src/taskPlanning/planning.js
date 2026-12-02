@@ -495,5 +495,13 @@
         if (e.key === '/') { e.preventDefault(); $id('tp-search').focus(); }
     });
     window.addEventListener('beforeunload', e => { if (queue.length || saving || drafts.size || editTimers.size) { e.preventDefault(); e.returnValue = ''; } });
+    function canRefreshFromProject() { return data && !queue.length && !saving && !drafts.size && !editTimers.size && !editing; }
+    window.addEventListener('adamrms:operation-saved', event => {
+        if (event.detail.type === 'tasks' && canRefreshFromProject()) receive(event.detail.result, false);
+    });
+    $(document).on('shown.bs.tab', '#nav-bar a[href="#task-planning-view"]', async () => {
+        if (!canRefreshFromProject()) return;
+        try { const r = await request('data'); if (canRefreshFromProject()) receive(r, false); } catch (e) { error(e); }
+    });
     request('data').then(r => { receive(r,true); setStatus('Alle Änderungen gespeichert'); }).catch(e => { error(e); setStatus('Die Aufgaben konnten nicht geladen werden.'); });
 }());

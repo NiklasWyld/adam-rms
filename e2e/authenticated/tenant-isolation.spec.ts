@@ -51,6 +51,8 @@ type PageCase = { file: string; label?: string; url: (t: Tenant) => string; show
 
 const readCases: ReadCase[] = [
   { endpoint: "/api/rooms/action.php", params: (t) => ({ projects_id: t.projectId }), shows: (t) => `${t.marker} project` },
+  { endpoint: "/api/projects/attendance.php", params: (t) => ({ projects_id: t.projectId }), shows: (t) => `${t.marker} project` },
+  { endpoint: "/api/projects/assets/operations.php", params: (t) => ({ projects_id: t.projectId }), shows: (t) => `${t.marker} asset type` },
   { endpoint: "/api/projects/shiftPlanning.php", params: (t) => ({ projects_id: t.projectId }), shows: (t) => `${t.marker} project` },
   { endpoint: "/api/shoppingLists/action.php", params: (t) => ({ id: t.shoppingListId }), method: "GET" },
   { endpoint: "/api/projects/list.php", params: () => ({}) },

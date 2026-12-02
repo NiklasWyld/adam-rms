@@ -1,0 +1,99 @@
+<div class="tab-pane" id="live-view">
+<section class="live-workspace" id="live-workspace" aria-label="Live-Betrieb" data-ui>
+    <div class="live-toolbar"><h2>Live-Betrieb</h2><span id="live-status" role="status" aria-live="polite">Projekt wird geladen …</span></div>
+    <div id="live-outbox"></div>
+    <div class="live-actions">
+        {% if 'PROJECTS:TASK_PLANNING:EDIT'|instancePermissions and not project.projects_archived %}<button class="btn btn-primary" type="button" data-live-action="task">Aufgabe erstellen</button>{% endif %}
+        {% if 'PROJECTS:PROJECT_CREW:VIEW'|instancePermissions %}<button class="btn btn-default" type="button" data-live-action="personnel">Anwesenheit erfassen</button>{% endif %}
+        <button class="btn btn-default" type="button" data-live-action="material">Material verschieben</button>
+        {% if not project.projects_archived %}<button class="btn btn-default" type="button" data-live-action="note">Veranstaltungsnotiz</button>{% endif %}
+    </div>
+    <nav class="live-nav" aria-label="Live-Bereiche">
+        {% for key, label in {'overview':'Übersicht','tasks':'Aufgaben','personnel':'Personal','material':'Material','schedule':'Ablauf'} %}
+        <button type="button" data-live-panel="{{ key }}" aria-pressed="{{ key == 'overview' ? 'true' : 'false' }}">{{ label }}</button>
+        {% endfor %}
+    </nav>
+    <div id="live-overview"></div>
+    <div id="live-tasks" hidden>
+        <div class="live-filters">
+            <label>Aufgaben suchen<input type="search" id="live-task-search" class="form-control" autocomplete="off"></label>
+            <label>Status<select id="live-task-status" class="form-control"><option value="open">Offen</option><option value="done">Erledigt</option><option value="all">Alle</option></select></label>
+            <label>Zuständig<select aria-label="Zuständig" id="live-task-person" class="form-control"><option value="">Alle Personen</option><option value="mine">Meine Aufgaben</option></select></label>
+            <label>Kategorie<select aria-label="Kategorie" id="live-task-category" class="form-control"><option value="">Alle Kategorien</option></select></label>
+        </div>
+        <div class="live-actions"><button class="btn btn-default" id="live-task-select" type="button">Sichtbare auswählen</button><button class="btn btn-primary" id="live-task-batch" type="button" disabled>Auswahl erledigen</button><a href="#task-planning-view" data-toggle="tab" class="btn btn-link" id="live-task-planning">Vorlagen, Filter und TickTick</a></div>
+        <div id="live-task-list"></div>
+    </div>
+    <div id="live-personnel" hidden></div>
+    <div id="live-material" hidden></div>
+    <div id="live-schedule" hidden>
+        <p class="live-empty">Für dieses Projekt ist keine Ablaufplanung hinterlegt. Schichten und zeitlich geplante Aufgaben findest du in der Übersicht.</p>
+        <a class="btn btn-default" href="#shift-planning-view" data-toggle="tab">Schichtplanung öffnen</a>
+    </div>
+</section>
+</div>
+<div class="modal fade live-sheet" id="live-quick-add" tabindex="-1" role="dialog" aria-labelledby="live-quick-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable" role="document"><form class="modal-content" id="live-quick-form">
+        <div class="modal-header"><h2 class="modal-title" id="live-quick-title">Aufgabe erstellen</h2><button class="close" type="button" data-dismiss="modal" aria-label="Schließen">&times;</button></div>
+        <div class="modal-body">
+            <label class="d-block" for="live-quick-text" id="live-quick-label">Titel</label><textarea class="form-control" id="live-quick-text" rows="2" maxlength="500" required></textarea>
+            <div id="live-quick-task-fields">
+                <label class="d-block mt-2">Zuständig<select id="live-quick-person" aria-label="Zuständig" class="form-control"></select></label>
+                <label class="d-block"><input type="checkbox" id="live-quick-urgent"> Dringend</label>
+                <details><summary>Weitere Angaben</summary>
+                    <label class="d-block">Beschreibung<textarea id="live-quick-description" class="form-control" rows="2" maxlength="12000"></textarea></label>
+                    <label class="d-block">Kategorie<input id="live-quick-category" class="form-control" list="live-categories" maxlength="120"></label><datalist id="live-categories"></datalist>
+                    <label class="d-block">Geplanter Tag<input id="live-quick-day" type="date" class="form-control"></label>
+                    <label class="d-block">Uhrzeit<input id="live-quick-time" type="time" class="form-control"></label>
+                    <label class="d-block">Frist<input id="live-quick-deadline" type="datetime-local" class="form-control"></label>
+                </details>
+            </div>
+            <p id="live-quick-error" role="alert" class="text-danger" hidden></p>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Speichern</button></div>
+    </form></div>
+</div>
+<div class="modal fade" id="attendance-detail" tabindex="-1" role="dialog" aria-labelledby="attendance-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable modal-lg" role="document"><div class="modal-content">
+        <div class="modal-header"><h2 class="modal-title" id="attendance-title">Schichtdetails</h2><button class="close" type="button" data-dismiss="modal" aria-label="Schließen">&times;</button></div>
+        <div class="modal-body">
+            <div id="attendance-info"></div>
+            <p id="attendance-error" role="alert" class="text-danger" hidden></p>
+            <div class="live-actions" id="attendance-batch">
+                <button class="btn btn-primary" type="button" id="attendance-all">Alle Geplanten anwesend</button>
+                <select class="form-control" id="attendance-batch-status" aria-label="Status für Auswahl"><option value="present">Anwesend</option><option value="absent">Abwesend</option><option value="unknown">Noch nicht erfasst</option></select>
+                <button class="btn btn-default" type="button" id="attendance-selected" disabled>Auswahl übernehmen</button>
+            </div>
+            <div id="attendance-people"></div>
+            <form id="attendance-add" class="mt-3">
+                <details><summary>Spontane Hilfe hinzufügen</summary>
+                    <label class="d-block">Teammitglied<select class="form-control" aria-label="Teammitglied" id="attendance-member"><option value="">Person suchen</option></select></label>
+                    <label class="d-block">Oder externe Hilfe (Name)<input class="form-control" id="attendance-external" maxlength="255" autocomplete="off"></label>
+                    <button class="btn btn-primary" type="submit">Hinzufügen und anwesend erfassen</button>
+                </details>
+            </form>
+        </div>
+        <div class="modal-footer"><span class="mr-auto small" id="attendance-sync" aria-live="polite"></span><button class="btn btn-link" type="button" data-operation-review hidden>Änderungen prüfen</button><button class="btn btn-default" type="button" id="attendance-edit-plan" hidden>Planung bearbeiten</button><button class="btn btn-primary" type="button" data-dismiss="modal">Schließen</button></div>
+    </div></div>
+</div>
+<div id="material-operations-home">
+<section class="material-operations card" id="material-operations" aria-label="Materiallogistik" data-ui>
+    <h3 class="h5">Materiallogistik</h3>
+    <span id="material-sync" aria-live="polite"></span><button class="btn btn-link" type="button" data-operation-review hidden>Ausstehende Änderungen prüfen</button>
+    <div class="live-filters">
+        <label>Material suchen<input class="form-control" id="material-search" type="search" autocomplete="off"></label>
+        <label>Materialgruppe<select class="form-control" id="material-group" aria-label="Materialgruppe"><option value="">Alle Gruppen</option></select></label>
+        <label>Aktuelle Station<select class="form-control" aria-label="Aktuelle Station" id="material-source"><option value="">Alle Stationen</option></select></label>
+        <label>Zielstation<select class="form-control" aria-label="Zielstation" id="material-destination"><option value="">Ziel wählen</option></select></label>
+    </div>
+    <label><input type="checkbox" id="material-fast"> Schnellmodus: Antippen verschiebt direkt zum gewählten Ziel</label>
+    <div class="live-actions"><button class="btn btn-default" type="button" id="material-select">Sichtbare auswählen</button><button class="btn btn-primary" type="button" id="material-move" disabled>Auswahl verschieben</button><button class="btn btn-default" type="button" id="material-undo" disabled>Letzte Bewegung rückgängig</button></div>
+    <p id="material-error" role="alert" class="text-danger" hidden></p>
+    <div id="material-distribution"></div><div id="material-list"></div>
+</section>
+</div>
+<script type="application/json" id="project-operations-config">{{ operationsConfig|json_encode(constant('JSON_HEX_TAG'))|raw }}</script>
+<script src="{{ CONFIG.ROOTURL }}/project/operations-sync.js"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/attendance.js"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/material-operations.js"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/live-operations.js"></script>

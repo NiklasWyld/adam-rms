@@ -60,7 +60,7 @@ final class WebSession
     public static function csrfTokens(): array
     {
         $tokens = [];
-        foreach (['channelPlanning', 'roomPlanning', 'taskPlanning', 'taskTickSettings', 'shoppingLists', 'shiftPlanning', 'planningFiles', 'instanceUserAccounts'] as $feature) {
+        foreach (['channelPlanning', 'roomPlanning', 'taskPlanning', 'taskTickSettings', 'shoppingLists', 'shiftPlanning', 'planningFiles', 'instanceUserAccounts', 'projectOperations'] as $feature) {
             $key = $feature . 'Csrf';
             $_SESSION[$key] ??= bin2hex(random_bytes(32));
             $tokens[$feature] = $_SESSION[$key];

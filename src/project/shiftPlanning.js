@@ -91,6 +91,9 @@
                 label.append(overlap);
                 row.append(element('span', previous + period(shift), 'shift-time'), label);
                 section.append(row);
+                if (plan.editable) {
+                    const edit = element('button', 'Planung bearbeiten', 'btn btn-link btn-sm'); edit.type = 'button'; edit.dataset.editShift = shift.id; section.append(edit);
+                }
             }
             list.append(section);
         }
@@ -223,6 +226,8 @@
         }
     }
 
+    window.AdamShiftPlanning = { edit: async id => { await load(); showEditor(plan.shifts.find(s => s.id === id)); } };
+
     $(document).on('shown.bs.tab', 'a[href="#shift-planning-view"]', load);
     if (root.closest('.tab-pane').classList.contains('active')) load();
     get('load-error').querySelector('button').addEventListener('click', load);
@@ -237,10 +242,12 @@
         showEditor(null);
     });
     get('days').addEventListener('click', event => {
+        const edit = event.target.closest('[data-edit-shift]');
+        if (edit) { opener = edit; showEditor(plan.shifts.find(s => s.id === Number(edit.dataset.editShift))); return; }
         const row = event.target.closest('[data-shift]');
         if (!row) return;
         opener = row;
-        showEditor(plan.shifts.find(shift => shift.id === Number(row.dataset.shift)));
+        window.AdamOperations.attendance.open(Number(row.dataset.shift));
     });
     modal.on('shown.bs.modal', () => {
         if (plan.editable) {

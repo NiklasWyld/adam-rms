@@ -62,14 +62,15 @@ final class ShiftPlanning
         return $members;
     }
 
-    public function document(int $project, bool $canEdit = false, bool $showConflicts = true): array
+    public function document(int $project, bool $canEdit = false, bool $showConflicts = true, bool $includeRecorded = false): array
     {
         $this->db->startTransaction();
         try {
             $record = $this->project($project);
             $editable = $canEdit && !$record['projects_archived'];
             $this->scope($project);
-            $this->db->where('projectShifts_deleted', 0);
+            if ($includeRecorded) $this->db->where('(projectShifts_deleted = 0 OR EXISTS (SELECT 1 FROM projectAttendance WHERE projectAttendance.projectShifts_id = projectShifts.projectShifts_id))');
+            else $this->db->where('projectShifts_deleted', 0);
             $this->db->orderBy('projectShifts_start', 'ASC');
             $this->db->orderBy('projectShifts_id', 'ASC');
             $shifts = [];
@@ -80,7 +81,7 @@ final class ShiftPlanning
                     'start' => substr(str_replace(' ', 'T', $row['projectShifts_start']), 0, 16),
                     'end' => substr(str_replace(' ', 'T', $row['projectShifts_end']), 0, 16),
                     'tasks' => $row['projectShifts_tasks'], 'meetingPoint' => $row['projectShifts_meetingPoint'],
-                    'notes' => $row['projectShifts_notes'], 'assignments' => [],
+                    'notes' => $row['projectShifts_notes'], 'assignments' => [], 'deleted' => (bool)$row['projectShifts_deleted'],
                 ];
             }
             if ($shifts) {

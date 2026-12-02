@@ -55,7 +55,7 @@ if ($barcode and $barcode['assets_id'] != null) {
     $DBLIB->where("assets_id", $barcode['assets_id']);
     $DBLIB->where("projects_id", $_POST['projects_id']);
     $DBLIB->where("assetsAssignments_deleted", 0);
-    $assignment = $DBLIB->update("assetsAssignments", ["assetsAssignmentsStatus_id" => $status['assetsAssignmentsStatus_id']], 1);
+    $assignment = $DBLIB->update("assetsAssignments", ["assetsAssignmentsStatus_id" => $status['assetsAssignmentsStatus_id'], "assetsAssignments_revision" => $DBLIB->inc()], 1);
 
     if (!$assignment) {
         finish(false, ["message" => "Asset not assigned to project", "code" => "NOTASSIGNED", "assets_id" => $barcode['assets_id']]);

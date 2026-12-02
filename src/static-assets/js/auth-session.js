@@ -69,6 +69,7 @@
         var routes = { 'projects/channelPlanning.php': 'channelPlanning', 'rooms/action.php': 'roomPlanning',
             'taskPlanning/action.php': 'taskPlanning', 'taskPlanning/settings.php': 'taskTickSettings',
             'shoppingLists/action.php': 'shoppingLists', 'projects/shiftPlanning.php': 'shiftPlanning',
+            'projects/attendance.php': 'projectOperations', 'projects/assets/operations.php': 'projectOperations', 'projects/newQuickComment.php': 'projectOperations',
             'instances/createUser.php': 'instanceUserAccounts', 'instances/resetUserPassword.php': 'instanceUserAccounts' };
         return csrf[routes[url.pathname.slice(apiPath.length)]] || null;
     }
@@ -101,6 +102,13 @@
         var result;
         try { result = await response.clone().json(); } catch (_) { return response; }
         if (!result.error || result.error.code !== 'AUTH' || result.error.notExecuted !== true) return response;
+        if (request.headers.get('X-AdamRMS-Background') === '1') {
+            // A valid renewed session can be recovered silently; expired sessions never open a background dialog.
+            var state = await session().catch(function () { return null; });
+            if (!state || !identity(state)) return response;
+            csrf = state.csrf; config.nonce = state.nonce;
+            return await nativeFetch(await prepared(request.clone()));
+        }
         waiting++;
         try {
             await reauthenticate();

@@ -52,7 +52,7 @@ $flagsBlocks = assetFlagsAndBlocks($assetToSwap['assets_id']);
 
 if (count($assignments) < 1 and $flagsBlocks['COUNT']['BLOCK'] < 1) {
     $DBLIB->where('assetsAssignments_id', $currentAsset['assetsAssignments_id']);
-    $assignment = $DBLIB->update("assetsAssignments", ["assets_id" => $assetToSwap['assets_id']],1);
+    $assignment = $DBLIB->update("assetsAssignments", ["assets_id" => $assetToSwap['assets_id'], "assetsAssignments_revision" => $DBLIB->inc()],1);
     if (!$assignment) finish(false);
 
     // Both assets are the same type, but either can have its own rates, value and mass, so take the old asset's off the project's finances and add the new one's
