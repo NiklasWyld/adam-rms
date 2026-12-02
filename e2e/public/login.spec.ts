@@ -29,7 +29,7 @@ test("the API rejects requests without a session", async ({ request }) => {
   const response = await request.post("/api/account/basicDetails.php");
   expect(await response.json()).toEqual({
     result: false,
-    error: { message: "AUTH FAIL - No token found" },
+    error: { code: "AUTH", message: "Deine Sitzung ist abgelaufen. Melde dich erneut an. Deine Eingaben bleiben erhalten.", notExecuted: true },
   });
 });
 

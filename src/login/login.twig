@@ -1,5 +1,6 @@
 {% extends "login/login_template.twig" %}
 {% block content %}
+    <label class="d-block text-left"><input type="checkbox" id="rememberInput"> 30 Tage angemeldet bleiben (nur auf deinem eigenen Gerät)</label>
     {% if googleAuthAvailable %}
     <a href="{{CONFIG.ROOTURL}}/login/oauth/google.php" class="btn btn-default btn-lg m-2 border shadow-sm"><img src="{{ CONFIG.ROOTURL}}/static-assets/img/login/google.svg" alt="" role="presentation" style="height: 1.2em; vertical-align: text-top;" /> Anmelden{% if signupEnabled %} oder registrieren{% endif %} mit Google</a><br/>
     {% endif %}
@@ -30,6 +31,11 @@
 		</div>
 	</form>
 	<script>
+        $('a[href*="/login/oauth/"]').on('click', function () {
+            var url = new URL(this.href);
+            url.searchParams.set('remember', $('#rememberInput').prop('checked') ? '1' : '0');
+            this.href = url.href;
+        });
         $("#loginForm").submit(function(e){
             e.preventDefault();
             $("#loginForm").hide();
@@ -38,7 +44,7 @@
                 url: "../api/login/login.php",
                 type: "POST",
                 dataType: 'json',
-                data: {"formInput" : $("#emailInput").val(),"password": $("#passwordInput").val()},
+                data: {"formInput" : $("#emailInput").val(),"password": $("#passwordInput").val(), "remember": $("#rememberInput").prop("checked") ? "1" : "0"},
                 success: function(result) {
                     if (result.result) {
                         window.location.href = result.response.redirect;

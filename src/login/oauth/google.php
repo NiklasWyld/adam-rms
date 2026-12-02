@@ -1,5 +1,9 @@
 <?php
 require_once __DIR__ . '/../../common/head.php';
+if (isset($_GET['remember']) && !isset($_GET['code']) && WebSession::sameOrigin()) {
+    $_SESSION['rememberOAuth_google'] = $_GET['remember'] === '1';
+}
+
 
 use \Firebase\JWT\JWT;
 
@@ -79,6 +83,7 @@ if ($user) {
 		exit;
 	} else {
 		$GLOBALS['AUTH']->generateToken($user['users_userid'], false, "Web - Google", "web-session");
+	$AUTH->completeOAuthLogin((int)$user['users_userid'], 'google');
 		header("Location: " . (isset($_SESSION['return']) ? $_SESSION['return'] : $CONFIG['ROOTURL']));
 		exit;
 	}
@@ -127,6 +132,7 @@ if (!$_SESSION['return'] and isset($_SESSION['app-oauth'])) {
 	exit;
 } else {
 	$GLOBALS['AUTH']->generateToken($newUser, false, "Web - Google", "web-session");
+	$AUTH->completeOAuthLogin((int)$newUser, 'google');
 	header("Location: " . (isset($_SESSION['return']) ? $_SESSION['return'] : $CONFIG['ROOTURL']));
 	exit;
 }

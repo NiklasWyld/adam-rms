@@ -56,6 +56,8 @@ RUN echo "max_execution_time=600\n" >> "$PHP_INI_DIR/php.ini"
 RUN echo "sys_temp_dir=/tmp\n" >> "$PHP_INI_DIR/php.ini"
 RUN echo "upload_max_filesize=64M\n" >> "$PHP_INI_DIR/php.ini"
 
+COPY docker/auth.ini /usr/local/etc/php/conf.d/adamrms-auth.ini
+
 # Set document root
 RUN sed -ri -e 's!/var/www/html!/var/www/html/src!g' /etc/apache2/sites-available/*.conf
 

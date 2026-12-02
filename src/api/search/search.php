@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../apiHead.php';
+require_once __DIR__ . '/../apiHeadSecure.php';
 require_once __DIR__ . '/../../common/libs/Search/Search.php';
 
 // Get the GET variables

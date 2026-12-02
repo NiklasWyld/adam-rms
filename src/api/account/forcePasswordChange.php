@@ -14,6 +14,7 @@ if ($DBLIB->update('users', [
     "users_hash" => $CONFIG['AUTH_NEXTHASH'],
     "users_changepass" => 0,
 ])) {
+    $AUTH->revokeRememberedSessions((int)$AUTH->data['users_userid']);
     $bCMS->auditLog("UPDATE", "users", "PASSWORD CHANGE BECAUSE FORCED TO", $AUTH->data['users_userid'],$AUTH->data['users_userid']);
     die('1');
 }

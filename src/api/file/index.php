@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../apiHead.php';
+if ($AUTH->login) require_once __DIR__ . '/../apiHeadSecure.php';
 /*
  * File interface for Amazon AWS S3.
  *  Parameters
@@ -10,6 +11,7 @@ require_once __DIR__ . '/../apiHead.php';
  *      s (optional) - image size hint for Cloudflare Image Transformation. Supported values: tiny, small, medium, large.
  */
 $file = $bCMS->s3URL($_POST['f'], (isset($_POST['d'])),(isset($_POST['e']) ? $_POST['e'] : null),(isset($_POST['key']) ? $_POST['key'] : null),(isset($_POST['s']) ? $bCMS->sanitizeString($_POST['s']) : null));
+if (!$file) requireApiLogin();
 if (!$file) finish(false,["message"=>"File not found - please check to ensure you are still logged in"]);
 else {
     if (isset($_POST['r'])) {

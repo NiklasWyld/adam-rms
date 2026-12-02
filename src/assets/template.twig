@@ -19,6 +19,7 @@
 
 		<!-- JS Scripts/Plugins-->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.4.1/jquery.min.js" integrity="sha256-CSXorXvZcTkaix6Yvo6HppcZGetbYMGWSFlBw8HfCJo=" crossorigin="anonymous"></script>
+        {% include 'assets/templates/authClient.twig' %}
 		<!-- Bootstrap 3.3.5 -->
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/4.4.1/js/bootstrap.bundle.min.js" integrity="sha256-OUFW7hFO0/r5aEGTQOz9F/aXQOt+TwqI1Z4fbVvww04=" crossorigin="anonymous"></script>
 		<!--Bootbox -->
@@ -146,11 +147,7 @@ ignoreURLs: ['searchUser.php'] // Ignore user searches
                         bootbox.alert(
                             "{{ CONFIG.PROJECT_NAME }} hat einen Fehler festgestellt.{% if CONFIG.LINKS_SUPPORTURL|length > 0 %} <a href='{{ CONFIG.LINKS_SUPPORTURL }}' target='_blank'>Support kontaktieren</a>{% endif %}<br/><br/>" +
                             errorMessage,
-                        function () {
-                            if (reloadIfError) {
-                            location.reload();
-                            }
-                        },
+                        function () {},
                         );
                     }
                     return false;
@@ -160,11 +157,7 @@ ignoreURLs: ['searchUser.php'] // Ignore user searches
                     console.log("Connection Error");
                     bootbox.alert(
                         "Verbindung fehlgeschlagen. Bitte prüfe deine Internetverbindung.",
-                        function () {
-                        if (reloadIfError) {
-                            location.reload();
-                        }
-                        },
+                        function () {},
                     );
                     },
                 });

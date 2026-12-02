@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 
 # This file is used by the docker container to build the database schema and seed the database with initial data
 

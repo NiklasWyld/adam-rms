@@ -121,3 +121,5 @@ The devcontainer will automatically install dependencies, run database migration
 ## License
 
 AdamRMS is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+
+Session lifetime, persistent sign-in and deployment: [hosting/sessions](website/docs/hosting/sessions.md).

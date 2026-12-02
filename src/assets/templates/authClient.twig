@@ -1,0 +1,2 @@
+<script id="adamrms-auth-config" type="application/json">{{ {root: CONFIG.ROOTURL, user: USERDATA.users_userid|default(0), instance: USERDATA.instance.instances_id|default(0), nonce: authSessionNonce}|json_encode(15)|raw }}</script>
+<script src="{{ CONFIG.ROOTURL }}/static-assets/js/auth-session.js"></script>

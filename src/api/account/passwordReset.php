@@ -40,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // POST: actually process the reset
+$AUTH->destroyTokens($code['users_userid']);
 $DBLIB->where('users_userid', $code['users_userid']);
 $DBLIB->update('users', ["users_password" => "RESET", "users_changepass" => 1]);
 

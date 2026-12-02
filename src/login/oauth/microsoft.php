@@ -1,5 +1,9 @@
 <?php
 require_once __DIR__ . '/../../common/head.php';
+if (isset($_GET['remember']) && !isset($_GET['code']) && WebSession::sameOrigin()) {
+    $_SESSION['rememberOAuth_microsoft'] = $_GET['remember'] === '1';
+}
+
 
 use \Firebase\JWT\JWT;
 
@@ -53,6 +57,7 @@ if ($user) {
 	//Log them in successfully - duplicated below for signup
 
 	$GLOBALS['AUTH']->generateToken($user['users_userid'], false, "Web - Microsoft", "web-session");
+	$AUTH->completeOAuthLogin((int)$user['users_userid'], 'microsoft');
 	header("Location: " . (isset($_SESSION['return']) ? $_SESSION['return'] : $CONFIG['ROOTURL']));
 	exit;
 } else {
@@ -100,6 +105,7 @@ if (!$_SESSION['return'] and isset($_SESSION['app-oauth'])) {
 	exit;
 } else {
 	$GLOBALS['AUTH']->generateToken($newUser, false, "Web - Microsoft", "web-session");
+	$AUTH->completeOAuthLogin((int)$newUser, 'microsoft');
 	header("Location: " . (isset($_SESSION['return']) ? $_SESSION['return'] : $CONFIG['ROOTURL']));
 	exit;
 }

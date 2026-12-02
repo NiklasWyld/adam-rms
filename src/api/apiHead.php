@@ -43,6 +43,16 @@ if (getenv('DEV_MODE') == "true") {
 }
 
 
+// Also used by mixed public/private endpoints such as shared file downloads.
+function requireApiLogin(): void {
+    global $AUTH;
+    if ($AUTH->login) return;
+    // An old in-flight tab must not replace the cookie issued by a concurrent successful login.
+    header_remove('Set-Cookie');
+    http_response_code(401);
+    finish(false, ['code' => 'AUTH', 'message' => 'Deine Sitzung ist abgelaufen. Melde dich erneut an. Deine Eingaben bleiben erhalten.', 'notExecuted' => true]);
+}
+
 //Finish function
 function finish($result = false, $error = ["code" => null, "message"=> null], $response = []) {
     $dataReturn = ["result" => $result];

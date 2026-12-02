@@ -30,14 +30,15 @@ class bID
          * Try to find a token to process
          */
         if (isset($_POST['jwt'])) {
+            if (!is_string($_POST['jwt'])) throw new AuthFail('Invalid JWT');
             //JWTs come via POST from the mobile app
             try {
                 $decoded = JWT::decode($_POST['jwt'], new Key($CONFIG['AUTH_JWTKey'], 'HS256'));
                 $decoded_array = (array) $decoded;
                 if (!in_array($decoded_array['type'], ["app-v1", "app-v2-magic-email"])) throw new AuthFail('JWT type invalid for receipt via POST');
                 return ["token" => $decoded_array['token'], "type" => $decoded_array['type']];
-            } catch (\Firebase\JWT\ExpiredException $e) {
-                throw new AuthFail('JWT expired');
+            } catch (\UnexpectedValueException | \DomainException $e) {
+                throw new AuthFail('JWT invalid or expired');
             }
         } elseif (isset($_SESSION['token'])) return ["token" => $_SESSION['token'], "type" => "web-session"];
         else throw new AuthFail('No token found');
@@ -47,7 +48,7 @@ class bID
         $token = $tokenPayload['token'];
         $tokenType = $tokenPayload['type'];
 
-        if (!$token or strlen($token) < self::TOKEN_LENGTH) throw new AuthFail('Token invalid');
+        if (!is_string($token) || strlen($token) < self::TOKEN_LENGTH) throw new AuthFail('Token invalid');
 
         $DBLIB->where('authTokens_token', $GLOBALS['bCMS']->sanitizeString($token));
         $DBLIB->where("authTokens_valid", '1');
@@ -56,21 +57,17 @@ class bID
 
         if (!$tokenCheck) {
             throw new AuthFail('Token not found in DB');
-        } elseif ((strtotime($tokenCheck["authTokens_created"]) + (12 * 60 * 60)) < time()) {
+        } elseif ((strtotime($tokenCheck["authTokens_created"]) + (12 * 60 * 60)) <= time()) {
              // Tokens are valid for 12 hrs (this includes the mobile app), which matches the session timeout
             throw new AuthFail("Token expired at " . $tokenCheck["authTokens_created"] . " - server time is " . time());
-        } elseif (isset($_SERVER["HTTP_CF_CONNECTING_IP"])) {
-            if ($_SERVER["HTTP_CF_CONNECTING_IP"] != $tokenCheck["authTokens_ipAddress"]) {
-                throw new AuthFail("IP from Cloudflare doesn't match token. Received [" . $_SERVER["HTTP_CF_CONNECTING_IP"] . "] but expecting [" . $tokenCheck["authTokens_ipAddress"] . "]");
-            }
-        } elseif(isset($_SERVER["HTTP_X_FORWARDED_FOR"])) {
-            if (array_shift(explode(",", $_SERVER["HTTP_X_FORWARDED_FOR"])) != $tokenCheck["authTokens_ipAddress"]) {
-                throw new AuthFail("IP from Heroku/generic proxy doesn't match token. Received [" . array_shift(explode(",", $_SERVER["HTTP_X_FORWARDED_FOR"])) . "] but expecting [" . $tokenCheck["authTokens_ipAddress"] . "]");
-            }
-        } elseif($_SERVER["REMOTE_ADDR"] != $tokenCheck["authTokens_ipAddress"]) {
-            throw new AuthFail("IP direct doesn't match token. Received [" . $_SERVER["REMOTE_ADDR"] . "] but expecting [" . $tokenCheck["authTokens_ipAddress"] . "]");
+        } elseif ($tokenType !== 'web-session' && WebSession::clientIp() !== $tokenCheck['authTokens_ipAddress']) {
+            throw new AuthFail('App token network changed');
         }
-
+        if ($tokenType === 'web-session' && isset($_SESSION['rememberSelector'])) {
+            $DBLIB->where('selector', $_SESSION['rememberSelector']);
+            $family = $DBLIB->getOne('authRememberTokens');
+            if (!$family || !$family['valid']) throw new AuthFail('Remembered session revoked');
+        }
         //Tests have passed, return the token
         return $tokenCheck;
     }
@@ -79,14 +76,15 @@ class bID
         global $DBLIB, $CONFIG, $instanceActions, $serverActions;
         $this->telemetry = new Telemetry();
         try {
-            //Get the token
+            // Remember credentials are separate from regular web tokens, never accepted as API tokens.
+            if (!isset($_POST['jwt'])) $this->restoreRememberedSession();
             $this->token = $this->checkToken($this->getToken());
 
             //Download the user
             $DBLIB->where("users_userid", $this->token["users_userid"]);
             $DBLIB->where("users_deleted", 0);
             $this->data = $DBLIB->getOne("users");
-            if (!$this->data) throw new AuthFail('User not found');
+            if (!$this->data || $this->data['users_suspended']) throw new AuthFail('User unavailable');
 
             //Admin "view site as" functionality
             $this->data['viewSiteAs'] = false;
@@ -101,6 +99,9 @@ class bID
         } catch (AuthFail $e) {
             if ($CONFIG['DEV']) $this->debug = $e->getMessage();
             $this->login = false;
+            $this->data = ['positions' => [], 'instances' => [], 'instance_ids' => [], 'instance' => false];
+            $this->serverPermissions = [];
+            return;
         }
 
 
@@ -171,7 +172,7 @@ class bID
         }
         
         $this->data['instance'] = false;
-        if (isset($_POST['instances_id'])) { //Used by the app
+        if (isset($_POST['instances_id']) && !isset($_SERVER['HTTP_X_ADAMRMS_USER'])) { // Mobile/legacy callers; browser switching happens after the context guard
             $this->setInstance($_POST['instances_id']);
         } elseif (isset($_SESSION['instanceID']) and $_SESSION['instanceID'] != null and is_int($_SESSION['instanceID'])) {
             // An instance ID is set in their session so use that one
@@ -240,43 +241,127 @@ class bID
     }
     private function generateTokenKey()
     {
-        $characters = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        $charactersLength = strlen($characters);
-        $randomString = '';
-        for ($i = 0; $i < self::TOKEN_LENGTH; $i++) {
-            $randomString .= $characters[rand(0, $charactersLength - 1)];
-        }
-        return md5(time() . $randomString);
+        return bin2hex(random_bytes(16));
     }
 
-    function generateToken($userID, $adminUserID = false, $deviceType, $tokenType) {
+    function generateToken($userID, $adminUserID = false, $deviceType = 'Web', $tokenType = 'web-session') {
         global $DBLIB;
         if (!in_array($tokenType, ["web-session", "app-v1", "app-v2-magic-email"])) throw new Exception("Unknown token type");
         if (is_null($userID)) throw new Exception("User ID cannot be null");
-
-        if (isset($_SERVER["HTTP_CF_CONNECTING_IP"])) $ipAddress = $_SERVER["HTTP_CF_CONNECTING_IP"];
-        elseif(isset($_SERVER["HTTP_X_FORWARDED_FOR"])) $ipAddress = array_shift(explode(",", $_SERVER["HTTP_X_FORWARDED_FOR"]));
-        else $ipAddress = $_SERVER["REMOTE_ADDR"];
-
         $tokenKey = $this->generateTokenKey();
         $data = [
-            "authTokens_created" => date('Y-m-d G:i:s'),
-            "authTokens_token" => $tokenKey,
-            "users_userid" => $userID,
-            "authTokens_deviceType" => $deviceType,
-            "authTokens_ipAddress" => $ipAddress,
-            "authTokens_type" => $tokenType
+            "authTokens_created" => date('Y-m-d H:i:s'), "authTokens_token" => $tokenKey,
+            "users_userid" => $userID, "authTokens_deviceType" => $deviceType,
+            "authTokens_ipAddress" => WebSession::clientIp(), "authTokens_type" => $tokenType
         ];
-        if ($adminUserID) $data["authTokens_adminId"] = intval($adminUserID); //Admin login as
+        if ($adminUserID) $data['authTokens_adminId'] = (int)$adminUserID;
         $token = $DBLIB->insert('authTokens', $data);
-
         if (!$token) throw new Exception("Cannot insert a newly created token into DB");
-
+        if ($tokenType === 'web-session') {
+            // Preserve form CSRF values only for the same account. Rotate the session identifier on login.
+            if (isset($_SESSION['authUserId']) && (int)$_SESSION['authUserId'] !== (int)$userID) {
+                $instance = $_SESSION['instanceID'] ?? null;
+                if (!$adminUserID && empty($this->data['viewSiteAs'])) $this->forgetRememberedSession();
+                $_SESSION = array_intersect_key($_SESSION, array_flip(['rememberOAuth_google', 'rememberOAuth_microsoft']));
+                // Preserve the established admin impersonation/return flow; normal account changes discard the old business.
+                if ($adminUserID || !empty($this->data['viewSiteAs'])) $_SESSION['instanceID'] = $instance;
+            }
+            if (!session_regenerate_id(true)) throw new RuntimeException('Could not rotate session');
+            $_SESSION['token'] = $tokenKey;
+            $_SESSION['authUserId'] = (int)$userID;
+            $_SESSION['authNonce'] = bin2hex(random_bytes(32));
+        }
         $this->telemetry->logTelemetry();
-
-        if ($tokenType == "web-session") $_SESSION['token'] = $tokenKey;
-
         return $tokenKey;
+    }
+
+    public function completeOAuthLogin(int $userId, string $provider): void {
+        $remember = $_SESSION['rememberOAuth_' . $provider] ?? false;
+        unset($_SESSION['rememberOAuth_' . $provider]);
+        if ($remember) $this->rememberSession($userId);
+        else $this->forgetRememberedSession();
+    }
+
+    public function revokeRememberedSessions(int $userId): void {
+        global $DBLIB;
+        $DBLIB->where('users_userid', $userId);
+        if (!$DBLIB->update('authRememberTokens', ['valid' => 0])) throw new RuntimeException('Could not revoke remembered sessions');
+        $this->forgetRememberedSession();
+    }
+
+    public function forgetRememberedSession(): void {
+        global $DBLIB;
+        $selector = explode(':', $_COOKIE[WebSession::REMEMBER_COOKIE] ?? ($_SESSION['rememberSelector'] ?? ''))[0];
+        if (preg_match('/^[a-f0-9]{32}$/D', $selector)) {
+            $DBLIB->where('selector', $selector);
+            $DBLIB->update('authRememberTokens', ['valid' => 0]);
+        }
+        setcookie(WebSession::REMEMBER_COOKIE, '', WebSession::cookieOptions(time()-3600));
+        unset($_COOKIE[WebSession::REMEMBER_COOKIE], $_SESSION['rememberSelector']);
+    }
+
+    public function rememberSession(int $userId): void {
+        global $DBLIB;
+        $this->forgetRememberedSession();
+        $DBLIB->where('users_userid', $userId);
+        $user = $DBLIB->getOne('users');
+        if (!$user || $user['users_changepass'] || $user['users_suspended'] || $user['users_deleted']) return;
+        $DBLIB->where('authTokens_token', $_SESSION['token']);
+        $id = $DBLIB->getValue('authTokens', 'authTokens_id');
+        $selector = bin2hex(random_bytes(16)); $validator = bin2hex(random_bytes(32));
+        $expires = time() + WebSession::REMEMBER_LIFETIME;
+        if (!$DBLIB->insert('authRememberTokens', ['selector' => $selector, 'validatorHash' => hash('sha256', $validator),
+            'expires' => $expires, 'users_userid' => $userId, 'authTokens_id' => $id,
+            'credentialHash' => WebSession::credentialHash($user)])) throw new RuntimeException('Could not remember session');
+        $_SESSION['rememberSelector'] = $selector;
+        setcookie(WebSession::REMEMBER_COOKIE, $selector . ':' . $validator, WebSession::cookieOptions($expires));
+    }
+
+    private function restoreRememberedSession(): void {
+        global $DBLIB;
+        // Never revive revoked sessions, impersonation sessions, or requests from another site.
+        if (!WebSession::sameOrigin()) return;
+        if (isset($_SESSION['token'])) {
+            $DBLIB->where('authTokens_token', $_SESSION['token']);
+            $current = $DBLIB->getOne('authTokens');
+            if (!$current || !$current['authTokens_valid'] || $current['authTokens_adminId']) return;
+            if (strtotime($current['authTokens_created']) + WebSession::LIFETIME > time()) return;
+        }
+        $parts = explode(':', $_COOKIE[WebSession::REMEMBER_COOKIE] ?? '');
+        if (count($parts) !== 2 || !preg_match('/^[a-f0-9]{32}$/D', $parts[0]) || !preg_match('/^[a-f0-9]{64}$/D', $parts[1])) return;
+        $DBLIB->startTransaction();
+        try {
+            $DBLIB->where('selector', $parts[0]);
+            $DBLIB->setQueryOption('FOR UPDATE');
+            $remember = $DBLIB->getOne('authRememberTokens');
+            if (!$remember || !$remember['valid'] || $remember['expires'] <= time()) { $DBLIB->rollback(); return; }
+            $hash = hash('sha256', $parts[1]);
+            $currentMatch = hash_equals($remember['validatorHash'], $hash);
+            $graceMatch = $remember['previousUntil'] >= time() && $remember['previousHash'] && hash_equals($remember['previousHash'], $hash);
+            if (!$currentMatch && !$graceMatch) {
+                $DBLIB->where('selector', $parts[0]); $DBLIB->update('authRememberTokens', ['valid' => 0]);
+                $DBLIB->commit(); $this->forgetRememberedSession(); return;
+            }
+            $DBLIB->where('users_userid', $remember['users_userid']); $user = $DBLIB->getOne('users');
+            $DBLIB->where('authTokens_id', $remember['authTokens_id']); $parent = $DBLIB->getOne('authTokens');
+            if (!$user || $user['users_deleted'] || $user['users_suspended'] || $user['users_changepass'] || !$parent || !$parent['authTokens_valid'] ||
+                !hash_equals($remember['credentialHash'], WebSession::credentialHash($user))) {
+                $DBLIB->rollback(); $this->forgetRememberedSession(); return;
+            }
+            if ($currentMatch) {
+                $validator = bin2hex(random_bytes(32));
+                $DBLIB->where('selector', $parts[0]);
+                if (!$DBLIB->update('authRememberTokens', ['previousHash' => $hash, 'previousUntil' => time()+30,
+                    'validatorHash' => hash('sha256', $validator)])) throw new RuntimeException('Could not rotate remember credential');
+            }
+            $this->generateToken((int)$remember['users_userid'], false, 'Web - Remembered', 'web-session');
+            $_SESSION['rememberSelector'] = $parts[0];
+            if (!$DBLIB->commit()) throw new RuntimeException('Could not restore session');
+            // A concurrent request using the previous credential must not overwrite the rotated cookie.
+            if ($currentMatch) setcookie(WebSession::REMEMBER_COOKIE, $parts[0] . ':' . $validator, WebSession::cookieOptions((int)$remember['expires']));
+        } catch (Throwable $e) {
+            $DBLIB->rollback(); throw $e;
+        }
     }
 
     function redirectToReturnAddress() {
@@ -310,7 +395,9 @@ class bID
             $DBLIB->where("authTokens_token", $_SESSION['token']);
             $DBLIB->update('authTokens', ["authTokens_valid" => 0]);
         }
-        $_SESSION = array();
+        $this->forgetRememberedSession();
+        $_SESSION = [];
+        session_regenerate_id(true);
         $this->login = false;
     }
 
@@ -386,8 +473,9 @@ class bID
         else $userid = $GLOBALS['bCMS']->sanitizeString($userid);
 
         $DBLIB->where ('users_userid', $userid);
-        if ($DBLIB->update ('authTokens', ["authTokens_valid" => 0])) return true;
-        else return false;
+        $tokens = $DBLIB->update('authTokens', ['authTokens_valid' => 0]);
+        $DBLIB->where('users_userid', $userid);
+        return $DBLIB->update('authRememberTokens', ['valid' => 0]) && $tokens;
     }
 
     function sendMagicLink($email, $redirect) {

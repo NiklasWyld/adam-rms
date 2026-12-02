@@ -28,4 +28,6 @@ RUN --mount=type=secret,id=proxy_ca,mode=0444 \
     rm -f /etc/apt/apt.conf.d/99-build-ca; \
     rm -rf /var/lib/apt/lists/*
 
+COPY docker/auth.ini /usr/local/etc/php/conf.d/adamrms-auth.ini
+
 RUN printf 'memory_limit=512M\npost_max_size=64M\nupload_max_filesize=64M\n' > /usr/local/etc/php/conf.d/adamrms-dev.ini

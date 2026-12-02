@@ -282,12 +282,15 @@ $PAGEDATA['MAINTENANCEJOBPRIORITIES'] = $GLOBALS['MAINTENANCEJOBPRIORITIES'];
 // Include Twig Extensions
 require_once __DIR__ . '/libs/twigExtensions.php';
 
-// Try to open up a session cookie
+// Cookie lifetime alone does not protect server-side session data from garbage collection.
+require_once __DIR__ . '/libs/Auth/WebSession.php';
 try {
-    session_set_cookie_params(43200); //12hours
-    session_start(); //Open up the session
-} catch (Exception $e) {
-    //Do Nothing
+    WebSession::start();
+} catch (Throwable $e) {
+    error_log('Session storage unavailable: ' . $e->getMessage());
+    http_response_code(503);
+    header('Content-Type: application/json; charset=utf-8');
+    die(json_encode(['result' => false, 'error' => ['code' => 'SESSION-STORAGE', 'message' => 'Die Sitzung ist vorübergehend nicht verfügbar. Deine Änderungen wurden nicht gespeichert. Bitte versuche es erneut.']]));
 }
 
 
@@ -387,4 +390,13 @@ if ($CONFIG['CSP_ENABLED'] === "Enabled") {
 
 // Include the Auth class
 require_once __DIR__ . '/libs/Auth/main.php';
-$GLOBALS['AUTH'] = new bID;
+try {
+    $GLOBALS['AUTH'] = new bID;
+} catch (Throwable $e) {
+    error_log('Authentication storage unavailable: ' . $e->getMessage());
+    http_response_code(503);
+    header('Content-Type: application/json; charset=utf-8');
+    die(json_encode(['result' => false, 'error' => ['code' => 'AUTH-STORAGE', 'message' => 'Die Anmeldung ist vorübergehend nicht verfügbar. Deine Änderungen wurden nicht gespeichert. Bitte versuche es erneut.']]));
+}
+
+$PAGEDATA['authSessionNonce'] = $_SESSION['authNonce'] ?? '';
