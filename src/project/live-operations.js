@@ -6,7 +6,7 @@
     let panel = ops.preference('panel') || 'overview', kind = 'task', signatures = new Map(), selected = new Set(), shown = [], opener, refreshing = false;
     const node = (tag, text = '', cls = '') => { const n = document.createElement(tag); n.textContent = text; n.className = cls; return n; };
     const button = (text, fn, cls = 'btn btn-default') => { const b = node('button', text, cls); b.type = 'button'; b.onclick = fn; return b; };
-    const dateTime = value => value ? value.replace('T', ' ') : '';
+    const dateTime = value => value ? new Date(value).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
     const decodeComment = value => { const template = document.createElement('template'); template.innerHTML = value || ''; return template.content.textContent || ''; };
     const taskState = ops.preference('tasks') || {};
     for (const id of ['search', 'status']) if (taskState[id]) get('task-' + id).value = taskState[id];
@@ -14,7 +14,7 @@
     function error(e) { get('status').textContent = e.message; }
     function showPanel(name) {
         if (!['overview', 'tasks', 'personnel', 'material', 'schedule', 'cues'].includes(name)) name = 'overview';
-        panel = name; ops.preference('panel', name); root.classList.toggle('live-cue-active', name === 'cues');
+        panel = name; root.dataset.panel = name; get('quick-actions').open=name==='overview'; ops.preference('panel', name); root.classList.toggle('live-cue-active', name === 'cues');
         for (const pane of ['overview', 'tasks', 'personnel', 'material', 'schedule', 'cues']) get(pane).hidden = pane !== name;
         for (const tab of root.querySelectorAll('[data-live-panel]')) tab.setAttribute('aria-pressed', String(tab.dataset.livePanel === name));
         if (name === 'material') ops.material.mount(get('material'));
@@ -79,7 +79,7 @@
         target.replaceChildren(fragment);
     }
     function renderOverview() {
-        const tasks = ops.snapshot('tasks'), attendance = ops.config.crewView ? ops.snapshot('attendance') : null, material = ops.snapshot('material'), comments = ops.snapshot('comments') || {notes:[],history:[]};
+        const tasks = ops.snapshot('tasks'), attendance = ops.config.crewView ? ops.snapshot('attendance') : null, material = ops.current('material'), comments = ops.snapshot('comments') || {notes:[],history:[]};
         const now = ops.config.now(), taskNow = ops.config.now(tasks?.timeZone);
         if (same('overview', [tasks?.tasks, attendance?.shifts, material?.items, comments, now.slice(0,16)])) return;
         const fragment = document.createDocumentFragment();
@@ -123,6 +123,12 @@
         const names = { 'LIVE-ATTENDANCE': 'Anwesenheit erfasst', 'LIVE-MATERIAL-MOVE': 'Material bewegt', 'LIVE-MATERIAL-UNDO': 'Materialbewegung rückgängig', 'QUICKCOMMENT': 'Veranstaltungsnotiz', 'EDIT-STATUS': 'Materialstatus geändert' };
         for (const event of (comments.history || (Array.isArray(comments) ? comments : [])).slice(0,8)) history.append(node('p', event.auditLog_timestamp + ' · ' + [event.users_name1, event.users_name2].filter(Boolean).join(' ') + ' · ' + (names[event.auditLog_actionType] || (event.auditLog_actionType.startsWith('TASK-') ? 'Aufgaben geändert' : 'Schichtplanung geändert')), 'mb-1 small'));
         get('overview').replaceChildren(fragment);
+    }
+    function renderSchedule() {
+        const target=get('schedule-list'), attendance=ops.config.crewView?ops.snapshot('attendance'):null, tasks=ops.snapshot('tasks');
+        const entries=[...(attendance?.shifts||[]).filter(s=>!s.deleted).map(s=>({at:s.start,title:s.title,detail:'Schicht · '+s.attendance.filter(p=>p.status==='present').length+' anwesend',open:()=>ops.attendance.open(s.id)})),...(tasks?.tasks||[]).filter(t=>t.day&&t.status!=='done').map(t=>({at:t.day+'T'+(t.time||'00:00'),title:t.title,detail:'Aufgabe · '+(t.assigneeName||'Nicht zugewiesen'),open:()=>quick('task','',t)}))].sort((a,b)=>a.at.localeCompare(b.at));
+        target.replaceChildren(...entries.map(e=>{const row=node('div','','live-row'),label=node('div','','live-label');label.append(node('strong',e.title),node('small',dateTime(e.at)+' · '+e.detail));row.append(label,button('Öffnen',e.open));return row;}));
+        if(!entries.length)target.append(node('p','Keine zeitlich geplanten Aufgaben oder Schichten.','live-empty'));
     }
     function operationSummary(op, current = false) {
         const source = ops.current(op.type), lines = [];
@@ -179,7 +185,7 @@
         }
         get('outbox').replaceChildren(fragment);
     }
-    function render() { renderOutbox(); if (panel === 'overview') renderOverview(); if (panel === 'tasks') renderTasks(); if (panel === 'personnel') renderPersonnel(); }
+    function render() { renderOutbox(); if (panel === 'overview') renderOverview(); if (panel === 'tasks') renderTasks(); if (panel === 'personnel') renderPersonnel(); if(panel === 'schedule') renderSchedule(); }
     function quick(type, text = '', task = null) {
         opener = document.activeElement; kind = type; editingTask = task; const version = ++quickVersion; form.reset();
         get('quick-title').textContent = type === 'task' ? (task ? 'Aufgabe bearbeiten' : 'Aufgabe erstellen') : 'Veranstaltungsnotiz'; get('quick-label').textContent = type === 'task' ? 'Titel' : 'Notiz';

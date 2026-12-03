@@ -106,6 +106,11 @@ final class CuePlanning
                 'plan' => json_decode($row['projectCueRuns_plan'], true, 32, JSON_THROW_ON_ERROR),
                 'canControl' => !$p['projects_archived'] && (int)$row['users_userid'] === $this->user && ($row['projectCueRuns_mode'] === 'solo' || $control),
             ];
+            // Event IDs retain the real GO order, including equal timestamps and repeated cues.
+            $this->db->where('projectCueRuns_id', $run['id']); $this->db->where('projectCueEvents_action', 'go');
+            $this->db->orderBy('projectCueEvents_id', 'DESC');
+            $lastGo = $this->db->getOne('projectCueEvents', ['projectCueEvents_data']);
+            $run['lastExecuted'] = $lastGo ? (json_decode($lastGo['projectCueEvents_data'], true)['before'] ?? null) : null;
         }
         $this->scope('projectCueTemplates'); $this->db->orderBy('projectCueTemplates_name','ASC');
         $templates = $this->db->get('projectCueTemplates', null, ['projectCueTemplates_id AS id', 'projectCueTemplates_name AS name']);

@@ -1,21 +1,23 @@
 <div class="tab-pane" id="cue-planning-view">
 <section id="cue-planning" aria-label="Cue-Planung">
-    <div class="cue-toolbar"><h2>Cues</h2><span id="cue-plan-status" role="status" aria-live="polite">Cue-Liste wird geladen …</span><a class="btn btn-default" target="_blank" rel="noopener" href="{{ CONFIG.ROOTURL }}/project/cueExport.php?id={{ project.projects_id }}">PDF-Regieplan</a><button type="button" class="btn btn-primary" id="cue-open-live">Live-Ansicht öffnen</button></div>
+    <div class="cue-toolbar"><h2>Regieplan</h2><span id="cue-plan-status" role="status" aria-live="polite">Cue-Liste wird geladen …</span><a class="btn btn-default" target="_blank" rel="noopener" href="{{ CONFIG.ROOTURL }}/project/cueExport.php?id={{ project.projects_id }}">PDF-Regieplan</a><button type="button" class="btn btn-primary" id="cue-open-live">Live-Ansicht öffnen</button></div>
     <p class="small">Tab wechselt zum nächsten Feld. Strg/⌘ + Enter erstellt einen Cue; Strg/⌘ + S speichert. Änderungen gelten für neue Durchführungen.</p>
     <div id="cue-plan-error" role="alert" class="text-danger"></div>
     <div class="cue-toolbar" id="cue-edit-tools" hidden>
         <button type="button" class="btn btn-primary" id="cue-add">+ Cue</button><button type="button" class="btn btn-default" id="cue-group-add">+ Programmpunkt</button>
-        <button type="button" class="btn btn-success" id="cue-save">Änderungen speichern</button><button type="button" class="btn btn-default" id="cue-reload">Gespeicherten Plan laden</button>
-        <button type="button" class="btn btn-default" id="cue-batch-duplicate">Auswahl duplizieren</button><button type="button" class="btn btn-default" id="cue-batch-delete">Auswahl löschen</button><button type="button" class="btn btn-default" id="cue-renumber">Neu nummerieren</button>
+        <button type="button" class="btn btn-success" id="cue-save">Änderungen speichern</button>
+        <div id="cue-batch-tools" class="cue-toolbar" hidden>        <button type="button" class="btn btn-default" id="cue-batch-duplicate">Auswahl duplizieren</button><button type="button" class="btn btn-default" id="cue-batch-delete">Auswahl löschen</button>
         <label>Auswahl verschieben nach<select id="cue-batch-group" class="form-control"><option value="">Ohne Programmpunkt</option></select></label><button type="button" class="btn btn-default" id="cue-batch-move">Verschieben</button>
+</div>
     </div>
-    <details id="cue-settings"><summary>Gewerke, Vorlagen und Übernahme</summary>
+    <div class="cue-scroll"><table class="table table-sm cue-table"><thead><tr><th><input type="checkbox" id="cue-select-all" aria-label="Alle Cues auswählen"></th><th>Nr.</th><th>Cue / Programmpunkt</th><th>Auslöser / Standby</th><th>Technische Anweisungen</th><th>Bemerkungen</th><th>Aktionen</th></tr></thead><tbody id="cue-plan-rows"></tbody></table></div>
+    <details id="cue-settings"><summary>Verwalten: Gewerke, Vorlagen und Übernahme</summary><div class="cue-toolbar"><button type="button" class="btn btn-default" id="cue-reload">Gespeicherten Plan laden</button><button type="button" class="btn btn-default" id="cue-renumber">Neu nummerieren</button></div>
         <div id="cue-departments" class="cue-toolbar"></div><button type="button" class="btn btn-default" id="cue-department-add">+ Gewerk</button>
         <div class="cue-toolbar"><label>Vorlagenname<input id="cue-template-name" maxlength="160" class="form-control"></label><button type="button" id="cue-template-save" class="btn btn-default">Gespeicherten Plan als Vorlage sichern</button></div>
         <div class="cue-toolbar"><label>Vorlage<select id="cue-template" class="form-control"></select></label><button type="button" id="cue-template-import" class="btn btn-default">Vorlage anhängen</button><button type="button" id="cue-template-delete" class="btn btn-default">Vorlage löschen</button>
         <label>Anderes Projekt<select id="cue-source" class="form-control"></select></label><button type="button" id="cue-source-import" class="btn btn-default">Cues anhängen</button></div>
         <p class="small">Übernahmen werden mit neuen IDs angehängt. Cue-Nummern bleiben erhalten; bei Bedarf bewusst neu nummerieren.</p>
     </details>
-    <div class="cue-scroll"><table class="table table-sm cue-table"><thead><tr><th><input type="checkbox" id="cue-select-all" aria-label="Alle Cues auswählen"></th><th>Nr.</th><th>Cue / Programmpunkt</th><th>Auslöser / Standby</th><th>Technische Anweisungen</th><th>Bemerkungen</th><th>Aktionen</th></tr></thead><tbody id="cue-plan-rows"></tbody></table></div>
+
 </section>
 </div>

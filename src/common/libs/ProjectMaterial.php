@@ -10,13 +10,39 @@ final class ProjectMaterial
     {
         $record = (new TaskPlanning($this->db, $this->instance, $this->user))->project($project);
         $items = $this->db->rawQuery('SELECT a.assetsAssignments_id AS id, a.assets_id AS asset, a.assetsAssignments_revision AS revision,
-            COALESCE(a.assetsAssignmentsStatus_id,0) AS station, t.assetTypes_id AS type, t.assetTypes_name AS name,
+            COALESCE(a.assetsAssignmentsStatus_id,0) AS station, t.assetTypes_id AS type, t.assetTypes_name AS name, t.assetCategories_id AS category, c.assetCategories_name AS categoryName, t.assetTypes_definableFields AS fieldNames, d.asset_definableFields_1, d.asset_definableFields_2, d.asset_definableFields_3, d.asset_definableFields_4, d.asset_definableFields_5, d.asset_definableFields_6, d.asset_definableFields_7, d.asset_definableFields_8, d.asset_definableFields_9, d.asset_definableFields_10,
             d.assets_tag AS tag, d.assets_assetGroups AS assetGroups, d.instances_id AS instance, a.assetsAssignments_linkedTo AS linkedTo
             FROM assetsAssignments a JOIN projects p ON p.projects_id=a.projects_id JOIN assets d ON d.assets_id=a.assets_id AND d.assets_deleted=0
-            JOIN assetTypes t ON t.assetTypes_id=d.assetTypes_id WHERE p.projects_id=? AND p.instances_id=? AND p.projects_deleted=0 AND a.assetsAssignments_deleted=0
+            JOIN assetTypes t ON t.assetTypes_id=d.assetTypes_id LEFT JOIN assetCategories c ON c.assetCategories_id=t.assetCategories_id WHERE p.projects_id=? AND p.instances_id=? AND p.projects_deleted=0 AND a.assetsAssignments_deleted=0
             ORDER BY t.assetTypes_name, d.assets_tag, a.assetsAssignments_id', [$project, $this->instance]);
-        foreach ($items as &$item) foreach (['id', 'asset', 'revision', 'station', 'type', 'instance'] as $field) $item[$field] = (int)$item[$field];
+        foreach ($items as &$item) foreach (['id', 'asset', 'revision', 'station', 'type', 'instance', 'category'] as $field) $item[$field] = (int)$item[$field];
         unset($item);
+        foreach ($items as &$item) {
+            $item['fields'] = []; $item['serialized'] = false;
+            foreach (explode(',', $item['fieldNames'] ?? '') as $index => $name) {
+                $value = $item['asset_definableFields_' . ($index + 1)] ?? null;
+                if ($name !== '' && $value !== null && $value !== '') {
+                    $item['fields'][$name] = $value;
+                    if (preg_match('/serial|serien|imei/i', $name)) $item['serialized'] = true;
+                }
+            }
+            unset($item['fieldNames']);
+            for ($i = 1; $i <= 10; $i++) unset($item['asset_definableFields_' . $i]);
+        }
+        unset($item);
+        global $bCMS, $CONFIG, $AUTH;
+        if (($CONFIG['FILES_ENABLED'] ?? '') === 'Enabled' && ($AUTH->data['instance']['instances_storageEnabled'] ?? 0) == 1 && $items) {
+            $this->db->where('s3files_meta_type', 2); $this->db->where('s3files_meta_subType', array_values(array_unique(array_column($items, 'type'))), 'IN');
+            $this->db->where('s3files_meta_physicallyStored', 1); $this->db->where('s3files_meta_size', 1048576, '<=');
+            $this->db->where('(s3files_meta_deleteOn IS NULL OR s3files_meta_deleteOn > NOW())');
+            $images = [];
+            foreach ($this->db->get('s3files', null, ['s3files_id', 's3files_meta_subType']) as $file) {
+                $type = (int)$file['s3files_meta_subType'];
+                if (!isset($images[$type])) $images[$type] = $bCMS->s3URL($file['s3files_id'], false, '+10 minutes', false, 'small');
+            }
+            foreach ($items as &$item) $item['image'] = $images[$item['type']] ?? null;
+            unset($item);
+        }
         $this->db->where('instances_id', $this->instance); $this->db->where('assetGroups_deleted', 0);
         $this->db->where('(users_userid IS NULL OR users_userid = ?)', [$this->user]);
         $groups = array_map(fn($r) => ['id' => (int)$r['assetGroups_id'], 'name' => $r['assetGroups_name']], $this->db->get('assetGroups', null, ['assetGroups_id', 'assetGroups_name']));

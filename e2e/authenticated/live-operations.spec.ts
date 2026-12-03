@@ -97,8 +97,9 @@ test("phone live view captures presence, adds and completes tasks, keeps offline
   await live.locator("[data-live-shift='" + id + "']").click();
   const detail = page.getByRole("dialog", { name: "Schichtdetails" });
   await detail.getByRole("button", { name: "Alle Geplanten anwesend" }).click();
-  await expect(detail.locator(".attendance-status").filter({ hasText: /^Anwesend$/ })).toHaveCount(10);
+  await expect(detail.locator('.attendance-status[aria-pressed="true"]')).toHaveCount(10);
   await detail.getByRole("button", { name: "Schließen", exact: true }).last().click();
+  await live.locator("#live-quick-actions > summary").click();
   await live.getByRole("button", { name: "Aufgabe erstellen", exact: true }).click();
   const form = page.getByRole("dialog", { name: "Aufgabe erstellen" });
   const title = "Zwei Mikrofonständer holen " + key();
@@ -106,15 +107,15 @@ test("phone live view captures presence, adds and completes tasks, keeps offline
   await form.getByLabel("Zuständig", { exact: true }).selectOption(String(a.users.full.id));
   await page.context().setOffline(true);
   await form.getByRole("button", { name: "Speichern", exact: true }).click();
-  await expect(live.getByRole("status")).toContainText("ausstehend");
+  await expect(live.locator("#live-status")).toContainText("ausstehend");
   await page.context().setOffline(false);
-  await expect(live.getByRole("status")).toContainText("Aktuell", { timeout: 20000 });
+  await expect(live.locator("#live-status")).toContainText("Aktuell", { timeout: 20000 });
   await live.getByRole("button", { name: "Aufgaben", exact: true }).click();
   const row = live.locator("[data-task]").filter({ hasText: title });
   await expect(row).toBeVisible(); await row.getByRole("button", { name: "Erledigen", exact: true }).click();
-  await expect(live.getByRole("status")).toContainText("Aktuell");
+  await expect(live.locator("#live-status")).toContainText("Aktuell");
   await page.reload(); await expect(live).toBeVisible();
-  await expect(live.getByRole("status")).toHaveText("Aktuell");
+  await expect(live.locator("#live-status")).toHaveText("Aktuell");
   expect((await read(asA,"/api/taskPlanning/action.php",a.projectId)).data.tasks.find((t:any)=>t.title===title)).toMatchObject({status:"done",assignee:a.users.full.id});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("live-mobile.png"), fullPage: true });
@@ -199,7 +200,7 @@ test("lost create response survives reopening without duplicates; material parti
   const errors:string[]=[]; page.on("pageerror",e=>errors.push(e.message));
   await page.goto("/project/?id="+a.projectId+"#live-view");
   const live=page.getByRole("region",{name:"Live-Betrieb",exact:true});
-  await expect(live.getByRole("status")).toHaveText("Aktuell");
+  await expect(live.locator("#live-status")).toHaveText("Aktuell");
   const title="Antwortverlust "+key(); let dropped=false;
   await page.route("**/api/taskPlanning/action.php",async route=>{
     const body = new URLSearchParams(route.request().postData() || "");
@@ -209,17 +210,16 @@ test("lost create response survives reopening without duplicates; material parti
   const editor=page.getByRole("dialog",{name:"Aufgabe erstellen"});
   await editor.getByLabel("Titel",{exact:true}).fill(title); await editor.getByRole("button",{name:"Speichern",exact:true}).click();
   await expect.poll(()=>dropped).toBe(true);
-  await expect(live.getByRole("status")).toContainText("ausstehend");
-  await page.reload(); await expect(live.getByRole("status")).toHaveText("Aktuell",{timeout:20000});
+  await expect(live.locator("#live-status")).toContainText("ausstehend");
+  await page.reload(); await expect(live.locator("#live-status")).toHaveText("Aktuell",{timeout:20000});
   expect(dbQuery("SELECT planningTasks_id FROM planningTasks WHERE projects_id=? AND planningTasks_title=?",[a.projectId,title])).toHaveLength(1);
   await live.getByRole("button",{name:"Material",exact:true}).click();
   const material=page.getByRole("region",{name:"Materiallogistik",exact:true});
   await material.getByLabel("Zielstation",{exact:true}).selectOption(String(destination.id));
+  await material.locator(".material-search > details > summary").click();
   await material.getByLabel("Materialgruppe",{exact:true}).selectOption(String(a.assetGroupId));
   await expect(material.locator("[data-material]")).toHaveCount(1);
   await material.getByLabel("Materialgruppe",{exact:true}).selectOption("");
-  const quantity = material.getByRole("spinbutton").first();
-  if (await quantity.count()) { await quantity.fill("1"); await material.getByRole("button",{name:"Teilmenge auswählen"}).first().click(); await expect(material.getByRole("button",{name:"1 Geräte verschieben"})).toBeEnabled(); }
   // First enqueue a no-op, then a different movement while offline: revision must still match.
   const before = (await read(asA,materials,a.projectId)).data.items.find((i:any)=>i.id===a.assignmentId);
   await page.context().setOffline(true);
@@ -228,13 +228,13 @@ test("lost create response survives reopening without duplicates; material parti
     if (before.station) ops.enqueue("material","move",{destination:before.station,items:[{id:before.id,asset:before.asset,station:before.station,revision:before.revision}]},"Ohne Änderung");
     ops.enqueue("material","move",{destination:destination.id,items:[{id:before.id,asset:before.asset,station:before.station,revision:before.revision}]},"Gerät zur Bühne");
   },{before,destination});
-  await page.context().setOffline(false); await expect(live.getByRole("status")).toHaveText("Aktuell",{timeout:20000});
+  await page.context().setOffline(false); await expect(live.locator("#live-status")).toHaveText("Aktuell",{timeout:20000});
   await expect(material.getByRole("button",{name:"Letzte Bewegung rückgängig"})).toBeEnabled();
-  await material.getByRole("button",{name:"Letzte Bewegung rückgängig"}).click(); await expect(live.getByRole("status")).toHaveText("Aktuell");
+  await material.getByRole("button",{name:"Letzte Bewegung rückgängig"}).click(); await expect(live.locator("#live-status")).toHaveText("Aktuell");
   expect((await read(asA,materials,a.projectId)).data.items.find((i:any)=>i.id===before.id).station).toBe(before.station);
-  await material.getByRole("checkbox",{name:/Schnellmodus/}).check();
+  await material.locator("#material-list summary").first().click();
   await material.locator('[data-material="'+a.assignmentId+'"]').getByRole("button",{name:"Verschieben",exact:true}).click();
-  await expect(live.getByRole("status")).toHaveText("Aktuell");
+  await expect(live.locator("#live-status")).toHaveText("Aktuell");
   expect((await read(asA,materials,a.projectId)).data.items.find((i:any)=>i.id===before.id).station).toBe(destination.id);
   await page.evaluate(()=>document.body.classList.add("dark-mode"));
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -252,7 +252,7 @@ test("conflict review preserves the draft and applies only the chosen fields to 
   await page.context().addCookies((await asA.request.storageState()).cookies); await cacheCdn(page.context());
   await page.goto("/project/?id="+a.projectId+"#live-view");
   const live=page.getByRole("region",{name:"Live-Betrieb",exact:true});
-  await expect(live.getByRole("status")).toHaveText("Aktuell");
+  await expect(live.locator("#live-status")).toHaveText("Aktuell");
   await live.getByRole("button",{name:"Aufgaben",exact:true}).click();
   await live.locator('[data-task="'+id+'"]').getByRole("button",{name:"Bearbeiten",exact:true}).click();
   const editor=page.getByRole("dialog",{name:"Aufgabe bearbeiten"});
@@ -260,9 +260,9 @@ test("conflict review preserves the draft and applies only the chosen fields to 
   await editor.getByLabel("Beschreibung",{exact:true}).fill("Mikrofonständer aus Lager 2");
   expect(await write(asA,"/api/taskPlanning/action.php",a.projectId,initial.csrf,"update",{items:[{id,revision:1,patch:{status:"done"}}]})).toMatchObject({result:true});
   await editor.getByRole("button",{name:"Speichern",exact:true}).click();
-  await expect(live.getByRole("status")).toContainText("prüfen");
+  await expect(live.locator("#live-status")).toContainText("prüfen");
   await live.getByRole("button",{name:"Auf aktuellen Stand anwenden",exact:true}).click();
-  await expect(live.getByRole("status")).toHaveText("Aktuell");
+  await expect(live.locator("#live-status")).toHaveText("Aktuell");
   expect((await read(asA,"/api/taskPlanning/action.php",a.projectId)).data.tasks.find((t:any)=>t.id===id)).toMatchObject({status:"done",description:"Mikrofonständer aus Lager 2",revision:3});
 });
 
@@ -277,7 +277,7 @@ test("revoked personnel permission hides previously cached attendance on reopeni
   try {
     dbQuery("UPDATE instancePositions SET instancePositions_actions=? WHERE instancePositions_id=?",[role.instancePositions_actions.split(",").filter(p=>p!=="PROJECTS:PROJECT_CREW:VIEW").join(","),a.positions.full]);
     await page.reload();
-    await expect(live.getByRole("status")).toHaveText("Aktuell");
+    await expect(live.locator("#live-status")).toHaveText("Aktuell");
     await expect(live.getByRole("heading",{name:"Aktuelle und nächste Schichten"})).toHaveCount(0);
     await live.getByRole("button",{name:"Personal",exact:true}).click();
     await expect(live.getByText("Keine Berechtigung zur Personalansicht.")).toBeVisible();

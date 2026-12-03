@@ -1,5 +1,7 @@
 # Live-Betrieb
 
+Aktuelle Bedienabläufe nach der Überarbeitung vom 03.12.2026: [Live-UX](LIVE-UX.md).
+
 Der zusätzliche Reiter **Live-Betrieb** liegt direkt im Projekt. Er ist jederzeit verfügbar und muss nicht aktiviert werden. Auf Smartphones stehen Übersicht, Aufgaben, Personal, Material und Ablauf unten; die übrigen Projektreiter bleiben unter „Planung öffnen“ erreichbar. Die Ansicht verwendet das vorhandene AdamRMS-Design einschließlich Dark Mode.
 
 ## Vorhandene Module und Einbindung
@@ -13,9 +15,9 @@ Der zusätzliche Reiter **Live-Betrieb** liegt direkt im Projekt. Er ist jederze
 
 ## Anwesenheit
 
-Eine Person lässt sich direkt als anwesend erfassen; erneutes Antippen korrigiert auf abwesend. Unter „Korrigieren, Zeiten und Bemerkung“ stehen alle drei Zustände, tatsächliche Ankunft/Abgang und eine Bemerkung bereit. Die Zeiten werden nur erfasst, wenn sie benötigt werden; ein Statuswechsel erfindet keine Ankunftszeit.
+„Da“ und „Fehlt“ erfassen Anwesenheit beziehungsweise Abwesenheit direkt. Das Menü „•••“ öffnet Korrekturen, Zeiten und Bemerkungen. Dort stehen alle drei Zustände, tatsächliche Ankunft/Abgang und eine Bemerkung bereit. Die Zeiten werden nur erfasst, wenn sie benötigt werden; ein Statuswechsel erfindet keine Ankunftszeit.
 
-„Alle Geplanten anwesend“ erfasst die ursprüngliche Besetzung gemeinsam. Checkboxen und „Auswahl übernehmen“ bearbeiten mehrere Personen atomar. Spontane Hilfe nutzt dieselbe Benutzerauswahl wie die Schichtplanung; alternativ reicht ein externer Name. Spontane Personen werden nicht in die geplanten Zuordnungen geschrieben.
+„Alle Geplanten anwesend“ ergänzt unerfasste geplante Personen gemeinsam und bewahrt vorhandene Korrekturen sowie offene Detailentwürfe. Checkboxen und „Auswahl übernehmen“ bearbeiten mehrere Personen atomar. Spontane Hilfe nutzt dieselbe Benutzerauswahl wie die Schichtplanung; alternativ reicht ein externer Name. Spontane Personen werden nicht in die geplanten Zuordnungen geschrieben.
 
 `projectAttendance` speichert Status, Namens-/Rollensnapshot, Herkunft aus der Planung, Zeiten, Bemerkung, Version, letzten Bearbeiter und Änderungszeit. Änderungen werden zusätzlich mit Vorher-/Nachherwerten im Auditprotokoll gespeichert. Personen bleiben nach Änderungen der Planung sichtbar. Auch aus der Planung entfernte Schichten mit tatsächlichen Einträgen bleiben als schreibgeschützter Anwesenheitsnachweis erreichbar. Archivierte Projekte sind lesbar.
 
@@ -23,15 +25,15 @@ Lesen benötigt `PROJECTS:VIEW` und `PROJECTS:PROJECT_CREW:VIEW`; Erfassen zusä
 
 ## Material
 
-Die gemeinsame Materialkomponente wird zwischen der regulären Materialausgabe und dem Live-Betrieb verschoben, nicht doppelt erzeugt. Suche, benannte Materialgruppe und aktuelle Station filtern die Liste. Material gleichen Typs und Status wird kompakt gruppiert. Eine Teilmenge besteht aus ausgewählten, einzeln gebuchten Geräten; es gibt keine fiktiven Mengengeräte.
+Die gemeinsame Materialkomponente wird zwischen der regulären Materialausgabe und dem Live-Betrieb verschoben, nicht doppelt erzeugt. Suche, benannte Materialgruppe und aktuelle Station filtern die Liste. Material gleichen Typs und Status wird kompakt gruppiert. Gruppen sind zunächst geschlossen. Teilmengen verwenden eine Mengensteuerung für ausdrücklich als austauschbar bestätigte Geräte oder die konkrete Inventarauswahl; es gibt keine fiktiven Mengengeräte.
 
-Einzelne Geräte, typgleiche Gruppen und beliebige Mehrfachauswahlen lassen sich verschieben. Im Schnellmodus bleibt das gewählte Ziel gespeichert. Die letzten eigenen Materialbewegungen besitzen serverseitige Belege; „Letzte Bewegung rückgängig“ stellt die vorherigen Stationen atomar wieder her. Sobald eines der Geräte erneut bewegt oder ausgetauscht wurde, verhindert die Versionsprüfung das Überschreiben der neueren Bewegung. Auch die bisherigen Status-/Barcode-/Tag- und Gerätetausch-Endpunkte erhöhen dafür die Materialversion.
+Einzelne Geräte, typgleiche Gruppen und beliebige Mehrfachauswahlen lassen sich verschieben. Ausgangs- und Zielstation bleiben als Transportweg gespeichert. Die vollständige Gruppe lässt sich direkt mit einer Aktion verschieben. Die letzten eigenen Materialbewegungen besitzen serverseitige Belege; „Letzte Bewegung rückgängig“ stellt die vorherigen Stationen atomar wieder her. Sobald eines der Geräte erneut bewegt oder ausgetauscht wurde, verhindert die Versionsprüfung das Überschreiben der neueren Bewegung. Auch die bisherigen Status-/Barcode-/Tag- und Gerätetausch-Endpunkte erhöhen dafür die Materialversion.
 
 Materialänderungen benötigen die vorhandene Berechtigung `PROJECTS:PROJECT_ASSETS:EDIT:ASSIGNMENT_STATUS`. Die Zielstation muss zum Unternehmen des jeweiligen Geräts gehören. Private Materialgruppen bleiben auf ihren Besitzer beschränkt.
 
 ## Abgleich und Verbindungsabbrüche
 
-Gemeinsame operative Änderungen werden zuerst dauerhaft im Browserspeicher abgelegt und optimistisch angezeigt. Die Warteschlange ist nach Anwendung, Konto, Unternehmen und Projekt getrennt. Der sichtbare Status unterscheidet aktuellen Stand, Offlinebetrieb, ausstehende Änderungen und Konflikte. Nach Wiederverbindung oder erneutem Öffnen werden noch offene Anfragen mit demselben Speicherschlüssel gesendet. Ein verlorener Erfolgsantworttext erzeugt damit keine zweite Aufgabe, Notiz oder Materialbuchung.
+Operative Änderungen werden zuerst dauerhaft im Browserspeicher abgelegt. Aufgaben und Anwesenheit können als ausstehend vorgemerkt erscheinen; Material bleibt bis zur Serverbestätigung am bestätigten Ort. Die Materialübersicht zählt ebenfalls nur bestätigte Bewegungen. Die Warteschlange ist nach Anwendung, Konto, Unternehmen und Projekt getrennt. Der sichtbare Status unterscheidet aktuellen Stand, Offlinebetrieb, ausstehende Änderungen und Konflikte. Nach Wiederverbindung oder erneutem Öffnen werden noch offene Anfragen mit demselben Speicherschlüssel gesendet. Ein verlorener Erfolgsantworttext erzeugt damit keine zweite Aufgabe, Notiz oder Materialbuchung.
 
 Mehrfachaktionen werden vollständig zurückgerollt, wenn ein Datensatz veraltet oder ungültig ist. Bei Konflikten bleibt die Eingabe in der Warteschlange erhalten. Im Live-Betrieb können die ausstehende Eingabe und der aktuelle Stand geprüft werden. „Auf aktuellen Stand anwenden“ speichert nach bewusster Auswahl nur die ursprünglich bearbeiteten Felder mit den neuesten Versionen. Andere fremde Änderungen bleiben erhalten. Ein fehlgeschlagenes Rückgängig überschreibt niemals spätere Bewegungen.
 

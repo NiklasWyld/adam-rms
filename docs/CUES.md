@@ -1,5 +1,7 @@
 # Cues und technischer Regieplan
 
+Aktuelle mobile Bedienung und automatische Speicherung nach der Überarbeitung vom 03.12.2026: [Live-UX](LIVE-UX.md).
+
 ## Einbindung und Bedienung
 
 Im Projekt führt **Cues** zur Planung. Im **Live-Betrieb → Cues** befindet sich die operative Ansicht. Aufgaben, Schichten, Material, Anwesenheit und die übrigen Planungen verwenden weiterhin ihre bisherigen Daten. Im vorhandenen Projektstand gab es keine Programm-/Ablaufplanung mit verknüpfbaren Programmpunkten; die optionalen Programmpunkte gehören deshalb zur Cue-Liste.
@@ -10,7 +12,7 @@ Tab wechselt zwischen Inline-Feldern. Strg/⌘ + Enter erstellt einen Cue; Strg/
 
 Griffe und Pfeile sortieren Cues und komplette Programmpunkte. Bei Cues kann der zugehörige Programmpunkt unmittelbar geändert werden. Checkboxen ermöglichen gemeinsames Duplizieren, Löschen und Verschieben in einen Programmpunkt. Programmpunkt-Kopien enthalten neue Cue- und Anweisungs-IDs. Ungruppierte Cues stehen vor den geordneten Programmpunkten; Planung, PDF und neue Durchführungen verwenden exakt dieselbe Reihenfolge.
 
-**Änderungen speichern** schreibt den versionierten Plan. Ungespeicherte Eingaben bleiben als lokaler Entwurf auf diesem Gerät erhalten. Gleichzeitige fremde Änderungen werden nicht automatisch überschrieben. Bei Konflikten bleibt der eigene Entwurf sichtbar; „Gespeicherten Plan laden“ verwirft ihn erst nach Bestätigung. Während einer Übernahme ist die Planung gesperrt, damit eintreffende Importdaten keine neuen Eingaben überschreiben. Ein gespeicherter Plan kann als betriebsinterne Vorlage gesichert oder aus einem anderen Projekt desselben Unternehmens angehängt werden. Übernahmen erzeugen neue IDs und erhalten die ursprünglichen Cue-Nummern.
+Vollständige Entwürfe werden nach kurzer Eingabepause automatisch versioniert gespeichert; **Änderungen speichern** bleibt zusätzlich verfügbar. Die automatische Speicherung lässt sich unter Verwaltung abschalten. Unvollständige Pflichtfelder bleiben lokal, Tastaturfokus und weitergetippte Eingaben bleiben beim Speichern erhalten. Ungespeicherte Eingaben bleiben als lokaler Entwurf auf diesem Gerät erhalten. Gleichzeitige fremde Änderungen werden nicht automatisch überschrieben. Bei Konflikten bleibt der eigene Entwurf sichtbar; „Gespeicherten Plan laden“ verwirft ihn erst nach Bestätigung. Während einer Übernahme ist die Planung gesperrt, damit eintreffende Importdaten keine neuen Eingaben überschreiben. Ein gespeicherter Plan kann als betriebsinterne Vorlage gesichert oder aus einem anderen Projekt desselben Unternehmens angehängt werden. Übernahmen erzeugen neue IDs und erhalten die ursprünglichen Cue-Nummern.
 
 ## Durchführung
 

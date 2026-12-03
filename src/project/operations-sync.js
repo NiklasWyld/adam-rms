@@ -130,6 +130,7 @@
                     if (op.action === 'finish') run.finished = new Date(op.created).toISOString();
                     if (op.action === 'move' && op.payload.current === run.cursor) {
                         if (command === 'go' || command === 'skip') {
+                            if(command === 'go') run.lastExecuted = run.cursor;
                             run.results[run.cursor] = {status: command === 'go' ? 'done' : 'skipped', time: op.payload.at, pending: true};
                             run.cursor = ids[index + 1] || null;
                         } else if (command === 'back') run.cursor = ids[index < 0 ? ids.length - 1 : Math.max(0, index - 1)];

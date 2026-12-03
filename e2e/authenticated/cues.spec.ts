@@ -54,11 +54,14 @@ test("desktop cue planning inserts, reorders, duplicates groups, imports templat
  await expect(planner.locator('[data-cue="start"]').getByRole('textbox',{name:'Cue-Nummer',exact:true})).toHaveValue('04');
  await expect(planner.locator('[data-cue="chorus"]').getByRole('textbox',{name:'Cue-Nummer',exact:true})).toHaveValue('12A');
  await planner.getByRole('button',{name:'Änderungen speichern',exact:true}).click();await expect(planner.getByRole('status')).toContainText('Gespeicherter Stand');
+ await planner.locator('.cue-group .cue-row-actions > details > summary').click();
  await planner.getByRole('button',{name:'Programmpunkt duplizieren',exact:true}).click();await expect(planner.locator('[data-cue]')).toHaveCount(6);
  await planner.getByRole('button',{name:'Änderungen speichern',exact:true}).click();await expect(planner.getByRole('status')).toContainText('Gespeicherter Stand');
  const beforeOrder=await planner.locator('.cue-group').evaluateAll(rows=>rows.map(r=>(r as HTMLElement).dataset.group));
+ await planner.locator('.cue-group').last().locator('.cue-row-actions > details > summary').click();
  await planner.locator('.cue-group').last().getByRole('button',{name:'Programmpunkt nach oben',exact:true}).click();
  expect(await planner.locator('.cue-group').evaluateAll(rows=>rows.map(r=>(r as HTMLElement).dataset.group))).toEqual([...beforeOrder].reverse());
+ await planner.locator('[data-cue="chorus"] .cue-row-actions > details > summary').click();
  await planner.locator('[data-cue="chorus"]').getByRole('button',{name:'Cue nach oben',exact:true}).click();
  await expect(planner.locator('[data-cue="chorus"]').getByRole('textbox',{name:'Cue-Nummer',exact:true})).toHaveValue('12A');
  await planner.getByRole('button',{name:'Änderungen speichern',exact:true}).click();await expect(planner.getByRole('status')).toContainText('Gespeicherter Stand');
