@@ -138,6 +138,7 @@ $PAGEDATA['operationsConfig'] = [
     'shiftEdit' => $AUTH->instancePermissionCheck('PROJECTS:PROJECT_CREW:CREATE') && $AUTH->instancePermissionCheck('PROJECTS:PROJECT_CREW:EDIT'),
     'timeZone' => $CONFIG['TIMEZONE'] ?: 'Europe/Berlin', 'session' => $CONFIG['ROOTURL'] . '/api/login/session.php',
     'endpoints' => [
+        'cues' => $CONFIG['ROOTURL'] . '/api/projects/cues.php',
         'attendance' => $CONFIG['ROOTURL'] . '/api/projects/attendance.php', 'material' => $CONFIG['ROOTURL'] . '/api/projects/assets/operations.php',
         'tasks' => $CONFIG['ROOTURL'] . '/api/taskPlanning/action.php', 'note' => $CONFIG['ROOTURL'] . '/api/projects/newQuickComment.php',
         'comments' => $CONFIG['ROOTURL'] . '/api/projects/getComments.php?recent=1',

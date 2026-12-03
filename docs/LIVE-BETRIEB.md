@@ -9,7 +9,7 @@ Der zusätzliche Reiter **Live-Betrieb** liegt direkt im Projekt. Er ist jederze
 - Aufgaben verwenden unverändert `TaskPlanning` und dessen API, Kategorien, Vorlagen, Filter, Berechtigungen und TickTick-Anbindung. Der operative Editor erlaubt Titel, Zuständigkeit und Dringlichkeit direkt; Beschreibung, Kategorie und Termine sind optional. Die reguläre Aufgabenansicht übernimmt bestätigte Änderungen, sofern dort keine Eingaben offen sind.
 - Material verwendet die vorhandenen `assetsAssignments`, Materialstatus und benannten Materialgruppen. Im untersuchten Projektstand existierte keine zusätzliche Stationslogistik. Die vorhandenen Materialstatus dienen deshalb als Zielstationen; ihre Bezeichnungen lassen sich in der vorhandenen Materialstatus-Konfiguration anpassen. Es werden keine zweiten Gerätebestände angelegt.
 - Veranstaltungsnotizen sind bestehende Projektkommentare (`QUICKCOMMENT`). Auch bei vielen operativen Änderungen bleiben die letzten Notizen unabhängig vom Änderungsverlauf abrufbar. „Als Aufgabe“ übernimmt den Text in die Schnellerfassung.
-- Eine projektbezogene Programm-/Ablaufplanung war nicht vorhanden. Es wurde entsprechend dem Auftrag kein zusätzliches Planungssystem geschaffen. Die Ablaufansicht erklärt den verfügbaren Stand und führt zur Schichtplanung. Kanal-, Bühnen-, Raumplanung, Dateiablage und PDF-Exporte bleiben bestehen.
+- Eine Programm-/Ablaufplanung war ursprünglich nicht vorhanden. Die Erweiterung [Cues](CUES.md) ergänzt inzwischen optionale Programmpunkte und technische Cues mit einer eigenen operativen Ansicht im Live-Betrieb. Die bisherige Ablaufansicht führt weiterhin zur Schichtplanung. Kanal-, Bühnen-, Raumplanung und Dateiablage bleiben bestehen.
 
 ## Anwesenheit
 

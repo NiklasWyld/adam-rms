@@ -8,6 +8,16 @@
  */
 
 $instanceActions = [
+  'PROJECTS:CUES:EDIT' => [
+    'Category' => 'Projects', 'Table' => 'Cues', 'Type' => 'Edit', 'Detail' => null,
+    'Combined Text Description' => 'Projects - Cues: Edit plans and templates', 'Dependencies' => ['PROJECTS:VIEW'],
+    'Comment' => null, 'Supported Token Types' => ['web-session'], 'Caution' => null,
+  ],
+  'PROJECTS:CUES:CONTROL' => [
+    'Category' => 'Projects', 'Table' => 'Cues', 'Type' => 'Control', 'Detail' => null,
+    'Combined Text Description' => 'Projects - Cues: Lead shared performances', 'Dependencies' => ['PROJECTS:VIEW'],
+    'Comment' => 'Solo runs are available with Projects: View.', 'Supported Token Types' => ['web-session'], 'Caution' => null,
+  ],
   'PROJECTS:TASK_PLANNING:EDIT' => [
     'Category' => 'Projects', 'Table' => 'Task Planning', 'Type' => 'Edit', 'Detail' => null,
     'Combined Text Description' => 'Projects - Task Planning: Create, edit and complete tasks', 'Dependencies' => ['PROJECTS:VIEW'],

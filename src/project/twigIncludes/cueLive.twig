@@ -1,0 +1,22 @@
+<section id="cue-live" aria-label="Cue-Durchführung">
+    <div class="cue-toolbar"><h3>Cue-Durchführung</h3><button class="btn btn-default" type="button" id="cue-view-toggle">Gesamtübersicht</button><button class="btn btn-default" type="button" id="cue-fullscreen">Vollbild</button><span id="cue-sync" role="status" aria-live="polite">Cue-Liste wird geladen …</span></div>
+    <div id="cue-live-error" role="alert" class="text-danger"></div>
+    <div id="cue-pending"></div>
+    <details id="cue-live-settings" open><summary>Durchführung und Gewerke</summary>
+    <div class="cue-toolbar"><label>Durchführung<select id="cue-run" class="form-control"><option value="">Noch keine Durchführung</option></select></label><button type="button" class="btn btn-default" id="cue-resume">Fortsetzen / öffnen</button></div>
+    <div id="cue-start-options"><h4 class="mt-3">Neue Probe oder Aufführung</h4><form id="cue-start" class="cue-toolbar">
+        <label>Name<input id="cue-run-name" class="form-control" maxlength="160" required placeholder="z. B. Generalprobe"></label>
+        <label>Art<select id="cue-run-kind" class="form-control"><option value="rehearsal">Probe</option><option value="show">Aufführung</option></select></label>
+        <label>Arbeitsweise<select id="cue-run-mode" class="form-control"><option value="solo">Eigenständig</option><option value="shared">Gemeinsam – ich leite den Ablauf</option></select></label>
+        <button type="submit" class="btn btn-primary">Durchführung starten</button>
+    </form></div>
+    <div class="cue-toolbar"><div id="cue-filters" aria-label="Persönlicher Gewerkefilter"></div><label><input id="cue-awake" type="checkbox"> Display wach halten</label><span id="cue-awake-status" class="small"></span></div>
+    </details>
+    <p id="cue-run-info" class="small"></p><a id="cue-run-export" class="btn btn-default" target="_blank" rel="noopener" hidden>PDF dieser Durchführung</a>
+    <div id="cue-focus"><div id="cue-current" aria-live="polite"></div><div id="cue-next"></div></div>
+    <div id="cue-overview" hidden></div>
+    <div class="cue-controls" id="cue-controls"><button type="button" id="cue-back" class="btn btn-default">← Zurück</button><button type="button" id="cue-go" class="btn btn-success">GO</button><button type="button" id="cue-skip" class="btn btn-default">Überspringen</button></div>
+    <div class="cue-toolbar"><label>Zu Cue springen<select id="cue-jump-target" class="form-control"></select></label><button type="button" class="btn btn-default" id="cue-jump">Springen</button><button type="button" class="btn btn-default" id="cue-finish">Durchführung abschließen</button><button type="button" class="btn btn-default" id="cue-history">Verlauf laden</button></div>
+    <p class="small">GO bestätigt die manuelle Durchführung und steuert keine Geräte. Einzelanweisungen müssen dafür nicht abgehakt sein. Tastatur im aktiven Cue-Live-Bereich: Leertaste = GO, Alt + ← = zurück.</p>
+    <div id="cue-event-log"></div>
+</section>

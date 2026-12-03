@@ -1,0 +1,15 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Regieplan – {{ project.projects_name }}</title>
+{% include 'assets/templates/pdf/scripts.twig' %}
+<style>body{font:16px/1.5 system-ui,sans-serif;background:#f4f6f9;color:#20313f;padding:20px}main{max-width:760px;margin:auto;padding:24px;background:white;border:1px solid #ccd3d9}label{display:block;margin:.5rem 0}input,select,button{font:inherit;padding:.4rem;max-width:100%}#cue-export-departments{display:flex;flex-wrap:wrap;gap:1rem}#cue-pdf-error{color:#a21c1c}</style></head><body><main>
+<h1>Technischer Regieplan</h1><p>{{ project.projects_name }}{% if cueRunName %} · {{ cueRunName }}{% endif %}</p>
+<label>Dokumenttitel<input id="cue-export-title" value="Technischer Regieplan" maxlength="160"></label>
+<label>Ansicht<select id="cue-export-layout"><option value="compact">Kompakte Cue-Liste</option><option value="table">Regieplan mit Gewerkespalten</option></select></label>
+<label>Format<select id="cue-export-orientation"><option value="portrait">DIN A4 Hochformat</option><option value="landscape">DIN A4 Querformat</option></select></label>
+<fieldset><legend>Gewerke</legend><div id="cue-export-departments">{% for d in cuePlan.departments %}<label><input type="checkbox" value="{{ d.id }}" checked> {{ d.name }}</label>{% endfor %}</div></fieldset>
+<label><input id="cue-export-checks" type="checkbox"> Checkboxen zum manuellen Abhaken</label>
+<p>Alle Cues bleiben mit Nummer, Auslöser und Bemerkungen sichtbar. Bei vielen Gewerken werden die Spalten auf mehrere Tabellen verteilt.</p>
+<button id="cue-export-generate" type="button">PDF erstellen</button>
+<p id="cue-pdf-status" role="status"></p><p id="cue-pdf-error" role="alert"></p><button id="cue-pdf-download" disabled>PDF herunterladen</button><button id="cue-pdf-open" disabled>PDF öffnen</button>
+<p><a href="{{ CONFIG.ROOTURL }}/project/?id={{ project.projects_id }}#cue-planning-view">Zur Cue-Planung</a></p>
+</main>{% include 'assets/templates/pdf/business.twig' %}
+<script type="application/json" id="cue-pdf-data">{{ {plan:cuePlan,project:project.projects_name,eventDate:project.projects_dates_use_start,run:cueRunName|default(''),date:"now"|date('d.m.Y, H:i', 'Europe/Berlin')}|json_encode(15)|raw }}</script><script src="{{ CONFIG.ROOTURL }}/project/cuePdf.js"></script></body></html>

@@ -123,3 +123,7 @@ The devcontainer will automatically install dependencies, run database migration
 AdamRMS is licensed under the [GNU Affero General Public License v3.0](LICENSE).
 
 Session lifetime, persistent sign-in and deployment: [hosting/sessions](website/docs/hosting/sessions.md).
+
+### Projektbezogene Cues
+
+Der Projekt-Tab **Cues** bietet die technische Regieplanung; **Live-Betrieb → Cues** dient der Durchführung mit GO, getrennten Proben/Aufführungen und Offline-Warteschlange. Einrichtung, Berechtigungen, PDF und Migrationshinweise: [Cues](docs/CUES.md).

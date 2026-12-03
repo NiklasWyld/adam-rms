@@ -13,9 +13,9 @@
     const same = (name, value) => { const next = JSON.stringify(value); if (signatures.get(name) === next) return true; signatures.set(name, next); return false; };
     function error(e) { get('status').textContent = e.message; }
     function showPanel(name) {
-        if (!['overview', 'tasks', 'personnel', 'material', 'schedule'].includes(name)) name = 'overview';
-        panel = name; ops.preference('panel', name);
-        for (const pane of ['overview', 'tasks', 'personnel', 'material', 'schedule']) get(pane).hidden = pane !== name;
+        if (!['overview', 'tasks', 'personnel', 'material', 'schedule', 'cues'].includes(name)) name = 'overview';
+        panel = name; ops.preference('panel', name); root.classList.toggle('live-cue-active', name === 'cues');
+        for (const pane of ['overview', 'tasks', 'personnel', 'material', 'schedule', 'cues']) get(pane).hidden = pane !== name;
         for (const tab of root.querySelectorAll('[data-live-panel]')) tab.setAttribute('aria-pressed', String(tab.dataset.livePanel === name));
         if (name === 'material') ops.material.mount(get('material'));
         render();
@@ -172,7 +172,7 @@
             const details = node('details'); details.append(node('summary', 'Ausstehende Eingabe ansehen'), node('p', operationSummary(op), 'live-note')); row.append(details);
             if (op.code === 'CONFLICT') {
                 const current = node('details'); current.open = true; current.append(node('summary', 'Aktueller gespeicherter Stand'), node('p', operationSummary(op, true), 'live-note')); row.append(current);
-                if (op.type !== 'note' && !(op.type === 'material' && op.action === 'undo')) row.append(button('Auf aktuellen Stand anwenden', () => ops.reapply(op.id), 'btn btn-primary'));
+                if (['tasks', 'attendance', 'material'].includes(op.type) && !(op.type === 'material' && op.action === 'undo')) row.append(button('Auf aktuellen Stand anwenden', () => ops.reapply(op.id), 'btn btn-primary'));
             }
             if (op.code !== 'CONFLICT') row.append(button('Neu versuchen', () => ops.retry(op.id)));
             row.append(button('Verwerfen', () => ops.discard(op.id))); fragment.append(row);

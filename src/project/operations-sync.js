@@ -4,7 +4,7 @@
     const config = JSON.parse(document.getElementById('project-operations-config').textContent);
     const prefix = 'adamrms:operations:' + encodeURIComponent(new URL(config.session, location.href).pathname) + ':' + [config.user, config.instance, config.project].join(':') + ':';
     if (!config.crewView) { try { localStorage.removeItem(prefix + 'cache:attendance'); } catch (_) {} }
-    const listeners = new Set(), data = {}, readErrors = new Map(), tokens = { attendance: config.csrf, material: config.csrf, note: config.csrf };
+    const listeners = new Set(), data = {}, readErrors = new Map(), tokens = { attendance: config.csrf, material: config.csrf, note: config.csrf, cues: config.csrf };
     let draining = false, loading = new Map(), versions = new Map(), connectionError = '';
     const key = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), v => v.toString(16).padStart(2, '0')).join('');
     function readStorage(name, fallback) { try { return JSON.parse(localStorage.getItem(prefix + name)) ?? fallback; } catch (_) { return fallback; } }
@@ -14,8 +14,12 @@
     }
     function emit() { for (const listener of listeners) listener(); }
     async function request(type, action = 'data', payload, id, background = false) {
-        const body = new URLSearchParams({ projects_id: String(config.project), action, csrf: tokens[type] || '', request_id: id || '', payload: JSON.stringify(payload || {}) });
+        const body = new URLSearchParams({ projects_id: String(config.project), action, csrf: tokens[type] || '', request_id: id || '', payload: JSON.stringify(payload || (type === 'cues' && api.preference('cue-run') ? {run: api.preference('cue-run')} : {})) });
         if (type === 'note') body.set('text', payload.text);
+        if (type === 'cues') {
+            if (api.preference('cue-run')) body.set('view_run', String(api.preference('cue-run')));
+            if (action === 'data') body.set('known', (data.cues || readStorage('cache:cues', {})?.data)?.syncToken || '');
+        }
         const headers = background ? { 'X-AdamRMS-Background': '1' } : {};
         let response;
         try { response = await fetch(config.endpoints[type], { method: 'POST', credentials: 'same-origin', cache: 'no-store', body, headers, signal: AbortSignal.timeout(20000) }); }
@@ -31,7 +35,7 @@
             const result = await request(type, 'data', null, null, background);
             if (result.csrf) tokens[type] = result.csrf;
             if (version !== (versions.get(type) || 0)) return data[type];
-            data[type] = type === 'comments' ? result : result.data;
+            data[type] = result.unchanged ? (data[type] || readStorage('cache:' + type, {})?.data) : type === 'comments' ? result : result.data;
             try { store('cache:' + type, { time: Date.now(), data: data[type] }); } catch (_) { /* A full cache must not lose queued edits. */ }
             readErrors.delete(type); emit(); return data[type];
         })();
@@ -42,13 +46,29 @@
             emit(); throw e;
         } finally { loading.delete(type); }
     }
+    // Cue planning, optional checks and each playhead must not stall one another.
+    function lane(op) {
+        if (op.type !== 'cues') return 'operations';
+        if (['move', 'finish'].includes(op.action)) return 'cue-run:' + op.payload.run;
+        if (op.action === 'check') return 'cue-check:' + op.payload.run + ':' + op.payload.instruction;
+        return op.action === 'start' ? 'cue-start' : 'cue-plan';
+    }
+    function hasRunnable() {
+        const queue = pending(), blocked = new Set();
+        if (queue.some(op => op.error && op.code === 'AUTH-CONTEXT')) return false;
+        for (const op of queue) { if (op.error) blocked.add(lane(op)); else if (!blocked.has(lane(op))) return true; }
+        return false;
+    }
     async function flush() {
-        if (draining || !navigator.onLine || !pending().some(op => !op.error)) { emit(); return; }
+        if (draining || !navigator.onLine || !hasRunnable()) { emit(); return; }
         draining = true;
         const work = async () => {
             // Re-read storage inside the lock: another tab may already have delivered this operation.
-            for (const op of pending()) {
-                if (op.error) break;
+            const queue = pending(), blocked = new Set();
+            if (queue.some(op => op.error && op.code === 'AUTH-CONTEXT')) return;
+            for (const op of queue) {
+                if (op.error) { blocked.add(lane(op)); continue; }
+                if (blocked.has(lane(op))) continue;
                 try {
                     let result;
                     try { result = await request(op.type, op.action, op.payload, op.id); }
@@ -69,12 +89,13 @@
                     if (e.network) { connectionError = e.message; break; }
                     op.error = e.message; op.code = e.code; store('op:' + op.id, op); emit();
                     if (e.code === 'CONFLICT' && op.type !== 'note') await load(op.type, true).catch(() => {});
-                    break;
+                    if (e.code === 'AUTH-CONTEXT') break;
+                    blocked.add(lane(op));
                 }
             }
         };
         try { if (navigator.locks) await navigator.locks.request(prefix, work); else await work(); }
-        finally { draining = false; emit(); const next = pending()[0]; if (navigator.onLine && next && !next.error && !connectionError) void flush(); }
+        finally { draining = false; emit(); if (navigator.onLine && hasRunnable() && !connectionError) void flush(); }
     }
     function enqueue(type, action, payload, label) {
         const created = pending().reduce((time, op) => Math.max(time, op.created + 1), Date.now());
@@ -99,6 +120,23 @@
             } else if (type === 'tasks') {
                 if (op.action === 'create') for (const [index, item] of op.payload.items.entries()) view.tasks.push({ ...item, id: 'pending-' + op.id + '-' + index, revision: 0, pending: true, status: 'open', assigneeName: view.members.find(m => m.id === item.assignee)?.name || '' });
                 if (op.action === 'update') for (const item of op.payload.items) { const task = view.tasks.find(t => t.id === item.id); if (task) Object.assign(task, item.patch, { revision: item.revision + 1, pending: true }); }
+            } else if (type === 'cues') {
+                if (op.action === 'save') view.plan = {...op.payload.plan, revision: op.payload.revision + 1};
+                const run = view.run;
+                if (!run || run.id !== op.payload.run) continue;
+                if (op.action === 'check') run.checks[op.payload.instruction] = {checked: op.payload.checked, pending: true};
+                else if (op.payload.revision === run.revision) {
+                    const ids = run.plan.cues.map(c => c.id), index = ids.indexOf(run.cursor), command = op.payload.command;
+                    if (op.action === 'finish') run.finished = new Date(op.created).toISOString();
+                    if (op.action === 'move' && op.payload.current === run.cursor) {
+                        if (command === 'go' || command === 'skip') {
+                            run.results[run.cursor] = {status: command === 'go' ? 'done' : 'skipped', time: op.payload.at, pending: true};
+                            run.cursor = ids[index + 1] || null;
+                        } else if (command === 'back') run.cursor = ids[index < 0 ? ids.length - 1 : Math.max(0, index - 1)];
+                        else if (command === 'jump') run.cursor = op.payload.target;
+                    }
+                    run.revision++; run.pending = true;
+                }
             } else if (type === 'material' && op.action === 'move') {
                 for (const patch of op.payload.items) { const item = view.items.find(i => i.id === patch.id); if (item && item.station !== op.payload.destination) Object.assign(item, { station: op.payload.destination, revision: patch.revision + 1, pending: true }); }
                 view.undo = null;
@@ -135,6 +173,8 @@
         } catch (e) { op.error = e.message; store('op:' + id, op); emit(); }
     }
     const api = window.AdamOperations = { config, key, load, enqueue, snapshot, pending, reapply,
+        readError: type => readErrors.get(type),
+        cachedAt: type => readStorage('cache:' + type, {})?.time || 0,
         current: type => data[type] || readStorage('cache:' + type, {})?.data,
         preference: (name, value) => { if (value !== undefined) { try { store('preference:' + name, value); } catch (_) {} } return readStorage('preference:' + name, null); }, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
         retry: id => { const op = readStorage('op:' + id, null); if (op) { delete op.error; store('op:' + id, op); void flush(); } },
