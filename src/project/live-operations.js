@@ -17,7 +17,10 @@
         panel = name; root.dataset.panel = name; get('quick-actions').open=name==='overview'; ops.preference('panel', name); root.classList.toggle('live-cue-active', name === 'cues');
         for (const pane of ['overview', 'tasks', 'personnel', 'material', 'schedule', 'cues']) get(pane).hidden = pane !== name;
         for (const tab of root.querySelectorAll('[data-live-panel]')) tab.setAttribute('aria-pressed', String(tab.dataset.livePanel === name));
-        if (name === 'material') ops.material.mount(get('material'));
+        if (name === 'material') {
+            if (ops.material) ops.material.mount(get('material'));
+            else get('material').textContent = 'Die Materialansicht konnte nicht geladen werden. Bitte die Seite neu laden.';
+        }
         render();
     }
     function taskUpdate(tasks, patch) {

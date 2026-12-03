@@ -40,3 +40,13 @@ Geprüfte Abläufe: vollständige und teilweise Gruppenbewegung, Inventargerät/
 Kamera, echter Hardware-Barcodescanner, Display-Wachhalten auf einem physischen Mobilgerät und ein realer Veranstaltungseinsatz bleiben Geräte-/Praxistests. Browser-Offlineunterstützung betrifft wie bisher bereits geladene Ansichten. Eine Produktivbereitstellung oder Migration auf dem Raspberry Pi ist nicht Teil dieses lokalen Updates.
 
 Abschließender Lauf am 03.12.2026: **60/60 betroffene Regressionstests bestanden**, einschließlich PHP-/Twig-Prüfung, Material-, Schicht-, Aufgaben-, Cue-, PDF- und TickTick-Vertragstests. JavaScript-Syntax und `git diff --check` sind fehlerfrei. Lokale Screenshots und Protokolle liegen unter `output/live-ux-qa/`. Der gesamte Repository-Testbestand wurde nicht ausgeführt.
+
+## Korrektur der Dateiauslieferung am 03.12.2026
+
+Die erste Bereitstellung konnte neue HTML-Ansichten mit alten CSS-/JavaScript-Dateien aus Browser- oder CDN-Caches kombinieren. Im produktiven Browser wurde der konkrete Fehler im alten Material-Skript nachgewiesen: Es griff auf den inzwischen entfernten Schnellmodus zu und brach vor dem Einhängen der Materialansicht ab. Die bisherige Prüfung mit frischen Browserkontexten deckte diesen Updatefall nicht ab.
+
+Die acht betroffenen CSS-/JavaScript-Dateien verwenden jetzt eine gemeinsame Inhaltsversion aus den Dateien und zugehörigen Templates. Geänderte Komponenten bekommen automatisch neue URLs; unveränderte Stände bleiben zwischenspeicherbar. Die Materialkomponente bleibt bis zum Einhängen verborgen und erscheint bei Skriptfehlern nicht unter anderen Projektansichten. Im Live-Bereich wird ein Ladefehler verständlich angezeigt.
+
+Zwei zusätzliche Browser-Regressionstests in `e2e/authenticated/live-assets.spec.ts` reproduzieren den veralteten Cache sowie einen ausgefallenen Material-Skriptaufruf. Beide schlugen vor der Korrektur fehl und bestehen danach. Für die Bereitstellung reichen wie bisher Git-Pull, Image-Neubau und Ersetzen des Compose-Dienstes; anschließend die Projektseite neu laden. Browserspeicher mit offenen Eingaben muss nicht gelöscht werden. Es gibt keine zusätzliche Datenbankmigration.
+
+Abschließende Prüfung dieser Korrektur: **62/62 bestanden** (bisherige 60 Prüfungen und zwei Cache-/Ladefehler-Regressionen). PHP-/Twig- und JavaScript-Prüfung sowie `git diff --check` sind fehlerfrei. Protokolle und Screenshot liegen lokal unter `output/live-asset-cache-fix/`.

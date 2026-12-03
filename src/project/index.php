@@ -131,6 +131,14 @@ $PAGEDATA['potentialProjectManagers'] = $DBLIB->get('users', null, ["users.users
 
 // The live workspace uses the same session, project and permission model as every project tab.
 $_SESSION['projectOperationsCsrf'] ??= bin2hex(random_bytes(32));
+// Keep cached scripts/styles compatible with the HTML across deployments, including CDN caches.
+$operationsFiles = ['operations.css', 'cues.css', 'operations-sync.js', 'attendance.js', 'material-operations.js',
+    'live-operations.js', 'cuePlanning.js', 'cueLive.js', 'project_index.twig', 'twigIncludes/operations.twig',
+    'twigIncludes/cuePlanning.twig', 'twigIncludes/cueLive.twig'];
+$PAGEDATA['operationsAssetVersion'] = substr(hash('sha256', implode('', array_map(
+    fn($file) => hash_file('sha256', __DIR__ . '/' . $file), $operationsFiles
+))), 0, 16);
+
 $PAGEDATA['operationsConfig'] = [
     'project' => (int)$PAGEDATA['project']['projects_id'], 'instance' => (int)$AUTH->data['instance']['instances_id'], 'user' => (int)$AUTH->data['users_userid'],
     'csrf' => $_SESSION['projectOperationsCsrf'], 'crewView' => $AUTH->instancePermissionCheck('PROJECTS:PROJECT_CREW:VIEW'),

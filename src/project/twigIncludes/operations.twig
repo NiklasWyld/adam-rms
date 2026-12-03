@@ -77,7 +77,7 @@
         <div class="modal-footer"><span class="mr-auto small" id="attendance-sync" aria-live="polite"></span><button class="btn btn-link" type="button" data-operation-review hidden>Änderungen prüfen</button><button class="btn btn-default" type="button" id="attendance-edit-plan" hidden>Planung bearbeiten</button><button class="btn btn-primary" type="button" data-dismiss="modal">Schließen</button></div>
     </div></div>
 </div>
-<div id="material-operations-home">
+<div id="material-operations-home" hidden>
 <section class="material-operations" id="material-operations" aria-label="Materiallogistik" data-ui>
     <h3 class="h5">Material transportieren</h3>
     <details id="material-route-settings" open><summary><strong id="material-route">Transportweg wählen</strong> · Ändern</summary>
@@ -98,10 +98,10 @@
 </section>
 </div>
 <script type="application/json" id="project-operations-config">{{ operationsConfig|json_encode(constant('JSON_HEX_TAG'))|raw }}</script>
-<script src="{{ CONFIG.ROOTURL }}/project/operations-sync.js"></script>
-<script src="{{ CONFIG.ROOTURL }}/project/attendance.js"></script>
-<script src="{{ CONFIG.ROOTURL }}/project/material-operations.js"></script>
-<script src="{{ CONFIG.ROOTURL }}/project/live-operations.js"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/operations-sync.js?v={{ operationsAssetVersion }}"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/attendance.js?v={{ operationsAssetVersion }}"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/material-operations.js?v={{ operationsAssetVersion }}"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/live-operations.js?v={{ operationsAssetVersion }}"></script>
 
-<script src="{{ CONFIG.ROOTURL }}/project/cuePlanning.js"></script>
-<script src="{{ CONFIG.ROOTURL }}/project/cueLive.js"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/cuePlanning.js?v={{ operationsAssetVersion }}"></script>
+<script src="{{ CONFIG.ROOTURL }}/project/cueLive.js?v={{ operationsAssetVersion }}"></script>
