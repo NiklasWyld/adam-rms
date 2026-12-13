@@ -1,4 +1,5 @@
-{% macro materials(title, groups, options, financesEnabled) %}
+{% macro materials(title, groups, options, financesEnabled, customMaterials = []) %}
+    {% set delivery = options.type in ['deliveryNote', 'returnNote'] %}
     {% set widths = [] %}
     {% set withAmounts = financesEnabled and (options.prices or options.discounts) %}
     {% set headers = [] %}
@@ -6,7 +7,7 @@
         {% set widths = widths|merge([15]) %}
         {% set headers = headers|merge(['']) %}
     {% endif %}
-    {% if options.type == 'deliveryNote' %}
+    {% if delivery %}
         {% set widths = widths|merge([34]) %}
         {% set headers = headers|merge(['Menge']) %}
     {% endif %}
@@ -40,6 +41,29 @@
                     {% for i in 2..widths|length %}, {}{% endfor %}],
             {% endif %}
             {% include 'project/twigIncludes/assetList/tableItemPDF.twig' with { type: group, GET: options, finance: financesEnabled } only %}
+        {% endfor %}
+        {% for material in customMaterials %}
+            {% set nextCategory = material.categoryName|default('Ohne Kategorie', true) %}
+            {% if nextCategory != category %}
+                {% set category = nextCategory %}
+                [{ text: pdf.wrap("{{ category|escape('js') }}"), colSpan: {{ widths|length }}, bold: true, fillColor: '#e7eef3' }
+                    {% for i in 2..widths|length %}, {}{% endfor %}],
+            {% endif %}
+            [
+                {% if options.checkboxes %}'[  ]',{% endif %}
+                {% if delivery %}
+                    { text: pdf.number({{ material.quantity|json_encode(15)|raw }}, { maximumFractionDigits: 3 }) + " {{ material.unit|escape('js') }}", alignment: 'right' },
+                {% endif %}
+                { stack: [
+                    { text: {% if not delivery %}pdf.number({{ material.quantity|json_encode(15)|raw }}, { maximumFractionDigits: 3 }) + " {{ material.unit|escape('js') }} × " + {% endif %}pdf.wrap("{{ material.name|escape('js') }}"), bold: true },
+                    { text: pdf.wrap("{{ material.description|escape('js') }}"), style: 'muted' }
+                ] },
+                {% if options.comments %}'',{% endif %}
+                { text: pdf.wrap("{{ material.groupName|escape('js') }}"), style: 'muted' },
+                {% if options.masses %}'',{% endif %}
+                {% if financesEnabled and options.prices %}{ text: "{{ material.price|pdfMoney|escape('js') }}", alignment: 'right' },{% endif %}
+                {% if financesEnabled and options.discounts %}{ text: "{{ material.discountPrice|pdfMoney|escape('js') }}", alignment: 'right' },{% endif %}
+            ],
         {% endfor %}
     ]),
 {% endmacro %}
@@ -139,8 +163,8 @@
         const total = invoice.totals ? 'Betrag netto' : 'Betrag';
         content.push(pdf.table(['Pos.', 'Leistung / Artikel', 'Menge', unit, total], [24, '*', 47, 87, 87],
             invoice.rows.map((row, index) => [
-                String(index + 1), { stack: [{ text: pdf.wrap(row.name), bold: true }, { text: row.category, style: 'muted' }] },
-                price(pdf.number(row.quantity, { maximumFractionDigits: 3 })), price(row.unit), price(row.total)
+                String(index + 1), { stack: [{ text: pdf.wrap(row.name), bold: true }, { text: pdf.wrap(row.description || ''), style: 'muted' }, { text: row.category, style: 'muted' }] },
+                price(pdf.number(row.quantity, { maximumFractionDigits: 3 }) + (row.quantityUnit ? ' ' + row.quantityUnit : '')), price(row.unit), price(row.total)
             ])));
         if (invoice.totals) {
             const totals = [['Nettoentgelt', invoice.totals.net]];
@@ -154,7 +178,7 @@
         if (invoice.taxNote) content.push({ text: invoice.taxNote, margin: [0, 6, 0, 0] });
     }
     content.push(
-        {% if GET.type != 'deliveryNote' and (GET.paymentTerms or GET.type == 'invoice') %}
+        {% if GET.type not in ['deliveryNote', 'returnNote'] and (GET.paymentTerms or GET.type == 'invoice') %}
             {% set terms = (GET.type == 'quote' ? USERDATA.instance.instances_quoteTerms : USERDATA.instance.instances_termsAndPayment)|pdfPlainHtml %}
             {% if terms %}
                 letter.section('{{ GET.type == "quote" ? "Angebotsbedingungen" : "Zahlungsbedingungen" }}', "{{ terms|escape('js') }}"),
@@ -178,15 +202,15 @@
         {% if project.projects_invoiceNotes and GET.invoiceNotes %}
             letter.section('Abrechnungshinweise', "{{ project.projects_invoiceNotes|escape('js') }}"),
         {% endif %}
-        {% if project.projects_deliveryNotes and GET.type == 'deliveryNote' %}
+        {% if project.projects_deliveryNotes and GET.type in ['deliveryNote', 'returnNote'] %}
             letter.section('Lieferhinweise', "{{ project.projects_deliveryNotes|escape('js') }}"),
         {% endif %}
         {% if GET.assets and project.projectsTypes_config_assets == 1 %}
             {% set count = 0 %}
             {% for group in FINANCIALS.assetsAssigned %}{% set count = count + group.assets|length %}{% endfor %}
             {% for business in FINANCIALS.assetsAssignedSUB %}{% for group in business.assets %}{% set count = count + group.assets|length %}{% endfor %}{% endfor %}
-            {% if FINANCIALS.assetsAssigned %}
-                {{ layout.materials('Materialliste', FINANCIALS.assetsAssigned, GET, project.projectsTypes_config_finance == 1) }}
+            {% if FINANCIALS.assetsAssigned or FINANCIALS.customMaterials %}
+                {{ layout.materials('Materialliste', FINANCIALS.assetsAssigned, GET, project.projectsTypes_config_finance == 1, FINANCIALS.customMaterials|default([])) }}
             {% endif %}
             {% for business in FINANCIALS.assetsAssignedSUB %}
                 {{ layout.materials('Materialliste - ' ~ business.instance.instances_name, business.assets, GET, project.projectsTypes_config_finance == 1) }}
@@ -195,7 +219,7 @@
                 {% if GET.flagsBlocks %}{ text: '[F] Markiert  ·  [B] Gesperrt', style: 'muted' },{% endif %}
                 { text: '[L] Mit einem anderen Material verknüpft', style: 'muted' },
                 { text: 'Geräte insgesamt: ' + pdf.number({{ count }}), bold: true, alignment: 'right' },
-            {% else %}
+            {% elseif not FINANCIALS.customMaterials %}
                 { text: 'Dem Projekt ist kein Material zugeordnet.', style: 'muted' },
             {% endif %}
         {% endif %}
@@ -226,10 +250,10 @@
         {% endfor %}
     );
 
-    if (data.type === 'deliveryNote') content.push({
+    if (['deliveryNote', 'returnNote'].includes(data.type)) content.push({
         unbreakable: true,
         stack: [
-            pdf.heading('Empfang bestätigt'),
+            pdf.heading(data.type === 'returnNote' ? 'Rücknahme bestätigt' : 'Empfang bestätigt'),
             { columns: [
                 { text: '____________________\nDatum', width: pdf.mm(55) },
                 { text: '________________________________________\nName und Unterschrift', width: '*' }

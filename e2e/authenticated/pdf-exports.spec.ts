@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { PHP_BINARY } from "../env";
 import { type Page, type TestInfo } from "@playwright/test";
 import { cacheCdn } from "../cdn";
 import { test, expect, dbQuery, formData, type Session, type Tenant } from "../tenants";
@@ -36,6 +37,7 @@ const positionOf = (path: string, word: string) => {
 
 async function invoiceFixture(session: Session, tenant: Tenant) {
   dbQuery("DELETE FROM payments WHERE projects_id = ? AND payments_reference LIKE 'pdf-qa-%'", [tenant.projectId]);
+  dbQuery("UPDATE projectMaterials SET projectMaterials_deleted=1 WHERE projects_id=? AND (projectMaterials_note='INTERN-ARCHIV' OR projectMaterials_name='Nach Rechnungsstellung geändert')", [tenant.projectId]);
   const settings = await session.api("/api/instances/editInstance.php", { formData: formData({
     instances_address: "Bühnenweg 12\n94315 Straubing",
     instances_pdf_vatId: "DE123456789",
@@ -205,7 +207,27 @@ test("final invoice with business logo archives once in local S3 and reserves it
     expect(clean).toMatchObject({ save: false, token: null });
     expect(dbQuery("SELECT s3files_id FROM s3files WHERE instances_id = ? AND s3files_invoice_number = ?",
       [tenants.a.instanceId, options.invoiceNumber])).toEqual([]);
+    const customEndpoint = "/api/projects/assets/custom.php";
+    const custom = (await asA.api(customEndpoint, { projects_id: id })).json.response;
+    expect((await asA.api(customEndpoint, { projects_id: id, action: "save", csrf: custom.csrf,
+      request_id: "archive_custom_" + Date.now(), payload: JSON.stringify({ name: "Zubehörkiste Archiv", description: "Projektbezogenes Zubehör", quantity: "2", unitPrice: "12.34", discount: "10", note: "INTERN-ARCHIV" }) })).json.result).toBe(true);
     const final = await download(page, exportUrl(id, { ...options, instancelogo: "1" }), "rechnung-archiviert", info);
+    expect(final.text).toContain("Zubehörkiste Archiv");
+    expect(final.text).toContain("22,22 €");
+    expect(final.text).not.toContain("INTERN-ARCHIV");
+    const stored = dbQuery<{ path: string; filename: string }>("SELECT s3files_path path,s3files_filename filename FROM s3files WHERE instances_id=? AND s3files_invoice_number=?", [tenants.a.instanceId, options.invoiceNumber])[0];
+    const objectHash = () => execFileSync(PHP_BINARY, ["-r", [
+      "require '../vendor/autoload.php';",
+      "$s3 = new Aws\\S3\\S3Client(['version'=>'latest','region'=>getenv('CONFIG_AWS_S3_REGION'),'endpoint'=>getenv('CONFIG_AWS_S3_SERVER_ENDPOINT'),'use_path_style_endpoint'=>true,'credentials'=>['key'=>getenv('CONFIG_AWS_S3_KEY'),'secret'=>getenv('CONFIG_AWS_S3_SECRET')]]);",
+      "echo hash('sha256', (string)$s3->getObject(['Bucket'=>getenv('CONFIG_AWS_S3_BUCKET'),'Key'=>$argv[1]])['Body']);",
+    ].join(" "), stored.path + "/" + stored.filename + ".pdf"], { encoding: "utf8" });
+    const savedHash = objectHash();
+    expect(savedHash).toMatch(/^[a-f0-9]{64}$/);
+    const updated = (await asA.api(customEndpoint, { projects_id: id })).json.response;
+    const customRow = updated.data.items.find((row: any) => row.name === "Zubehörkiste Archiv");
+    expect((await asA.api(customEndpoint, { projects_id: id, action: "save", csrf: updated.csrf,
+      request_id: "archive_update_" + Date.now(), payload: JSON.stringify({ id: customRow.id, revision: customRow.revision, name: "Nach Rechnungsstellung geändert", quantity: "3", note: "INTERN-ARCHIV" }) })).json.result).toBe(true);
+    expect(objectHash(), "finalised PDF remains byte-for-byte unchanged after project material edits").toBe(savedHash);
     expect(execFileSync("pdfimages", ["-list", final.path], { encoding: "utf8" })).toMatch(/image\s+160\s+48\b/);
     expect(final.filename).not.toContain("Entwurf");
     expect(final.text).not.toContain("ENTWURF");
@@ -215,6 +237,7 @@ test("final invoice with business logo archives once in local S3 and reserves it
     expect(duplicate.body).toContain("Diese Rechnungsnummer wurde bereits verwendet.");
     expect(duplicate.body).toContain('"token":null');
   } finally {
+    dbQuery("UPDATE projectMaterials SET projectMaterials_deleted=1 WHERE projects_id=? AND (projectMaterials_note='INTERN-ARCHIV' OR projectMaterials_name='Nach Rechnungsstellung geändert')", [tenants.a.projectId]);
     for (const row of receipts) dbQuery("UPDATE payments SET payments_deleted = 0 WHERE payments_id = ?", [row.payments_id]);
     dbQuery("UPDATE instances SET instances_logo = NULL WHERE instances_id = ?", [tenants.a.instanceId]);
     dbQuery("DELETE FROM s3files WHERE s3files_filename = ?", [logoKey]);

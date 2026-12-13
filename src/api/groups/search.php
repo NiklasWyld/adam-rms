@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/../apiHeadSecure.php';
+require_once __DIR__ . '/../../common/libs/InventoryAccess.php';
+$inventory = inventoryInstance($AUTH, $_POST['instance_id'] ?? $AUTH->data['instance']['instances_id']);
+if (!$inventory) finish(false, ['code' => 'AUTH-ERROR', 'message' => 'No auth for inventory']);
 
 if (!isset($_POST['term'])) finish(false, ["message"=> "No data for action"]);
 
@@ -11,7 +14,7 @@ if (strlen($_POST['term']) > 0) {
     )");
 }
 $DBLIB->where("(users_userid IS NULL OR users_userid = '" . $AUTH->data['users_userid'] . "')");
-$DBLIB->where("instances_id",$AUTH->data['instance']["instances_id"]);
+$DBLIB->where("instances_id",$inventory['instances_id']);
 $DBLIB->where("assetGroups_deleted",0);
 $groups = $DBLIB->get('assetGroups',15,["assetGroups_name","assetGroups_id"]);
 if (!$groups) finish(false, ["message"=> "Could not search for Groups"]);

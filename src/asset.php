@@ -1,5 +1,8 @@
 <?php
 require_once __DIR__ . '/common/headSecure.php';
+require_once __DIR__ . '/common/libs/InventoryAccess.php';
+$inventory = inventoryInstance($AUTH, $_GET['instance'] ?? $AUTH->data['instance']['instances_id']);
+if (!$inventory) die($TWIG->render('404.twig', $PAGEDATA));
 
 // Assets can be from another instance
 if (isset($_GET['instance']) and in_array($_GET['instance'], $AUTH->data['instance_ids']) and $_GET['instance'] != $AUTH->data['instance']['instances_id']) {
@@ -12,6 +15,7 @@ $DBLIB->orderBy("assetCategories.assetCategories_id", "ASC");
 $DBLIB->orderBy("assetTypes.assetTypes_name", "ASC");
 $DBLIB->join("manufacturers", "manufacturers.manufacturers_id=assetTypes.manufacturers_id", "LEFT");
 $DBLIB->where("assetTypes.assetTypes_id", $_GET['id']);
+$DBLIB->where("(assetTypes.instances_id IS NULL OR assetTypes.instances_id = ?)", [$inventory['instances_id']]);
 $DBLIB->join("assetCategories", "assetCategories.assetCategories_id=assetTypes.assetCategories_id", "LEFT");
 $DBLIB->join("assetCategoriesGroups", "assetCategoriesGroups.assetCategoriesGroups_id=assetCategories.assetCategoriesGroups_id", "LEFT");
 $PAGEDATA['asset'] = $DBLIB->getone('assetTypes', ["*", "assetTypes.instances_id as assetInstances_id"]); //have to double download it as otherwise manufacturer instance id is returned instead
@@ -54,6 +58,7 @@ foreach ($assets as $asset) {
     $DBLIB->join("projects", "assetsAssignments.projects_id=projects.projects_id", "LEFT");
     $DBLIB->join("projectsStatuses", "projects.projectsStatuses_id=projectsStatuses.projectsStatuses_id", "LEFT");
     $DBLIB->where("projects.projects_deleted", 0);
+    $DBLIB->where('projects.instances_id', $AUTH->data['instance_ids'], 'IN');
     $asset['assignments'] = $DBLIB->get("assetsAssignments", null, ["assetsAssignments.projects_id", "projects.projects_name", "projects_dates_deliver_start", "projects_dates_deliver_end", "assetsAssignments.assetsAssignmentsStatus_id", "projectsStatuses.projectsStatuses_name", "projectsStatuses.projectsStatuses_foregroundColour", "projectsStatuses.projectsStatuses_backgroundColour"]);
 
     //Files
@@ -61,7 +66,7 @@ foreach ($assets as $asset) {
 
     //Storage Location
     $DBLIB->where('locations_id', $asset['assets_storageLocation']);
-    $DBLIB->where('instances_id', $AUTH->data['instance']['instances_id']);
+    $DBLIB->where('instances_id', $inventory['instances_id']);
     $DBLIB->where('locations_deleted', 0);
     $DBLIB->where('locations_archived', 0);
     $asset['storage_location'] = $DBLIB->get('locations', 1, ['locations_id', 'locations_name']);

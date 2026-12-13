@@ -69,7 +69,7 @@
         var routes = { 'projects/channelPlanning.php': 'channelPlanning', 'rooms/action.php': 'roomPlanning',
             'taskPlanning/action.php': 'taskPlanning', 'taskPlanning/settings.php': 'taskTickSettings',
             'shoppingLists/action.php': 'shoppingLists', 'projects/shiftPlanning.php': 'shiftPlanning',
-            'projects/attendance.php': 'projectOperations', 'projects/assets/operations.php': 'projectOperations', 'projects/newQuickComment.php': 'projectOperations',
+            'projects/attendance.php': 'projectOperations', 'projects/assets/operations.php': 'projectOperations', 'projects/assets/custom.php': 'projectOperations', 'projects/newQuickComment.php': 'projectOperations',
             'instances/createUser.php': 'instanceUserAccounts', 'instances/resetUserPassword.php': 'instanceUserAccounts' };
         return csrf[routes[url.pathname.slice(apiPath.length)]] || null;
     }

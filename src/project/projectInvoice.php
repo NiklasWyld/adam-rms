@@ -23,7 +23,7 @@ if (!empty($project['clients_id'])) {
 $document = ProjectInvoicePdf::TYPES[$type];
 $finance = $project['projectsTypes_config_finance'] == 1 && $AUTH->instancePermissionCheck('PROJECTS:PROJECT_PAYMENTS:VIEW');
 $PAGEDATA['GET'] = ['type' => $type, 'fileType' => $document['title']] + $_GET;
-if ($type === 'deliveryNote') {
+if (in_array($type, ['deliveryNote', 'returnNote'], true)) {
     foreach (['finance', 'prices', 'discounts', 'totalvalue', 'invoiceNotes', 'paymentTerms'] as $option) {
         $PAGEDATA['GET'][$option] = false;
     }

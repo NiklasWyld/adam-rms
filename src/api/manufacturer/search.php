@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../apiHeadSecure.php';
+require_once __DIR__ . '/../../common/libs/InventoryAccess.php';
 
 if (isset($_POST['other_instances_id'])) {
     //For Asset Migration, we want the manufacturers that are in the instance we are migrating to
@@ -13,7 +14,9 @@ if (isset($_POST['other_instances_id'])) {
     $instanceID = $_POST['other_instances_id'];
 } else {
     //We want the manufacturers that are in the current instance
-    $instanceID = $AUTH->data['instance']["instances_id"];
+    $inventory = inventoryInstance($AUTH, $_POST['instance_id'] ?? $AUTH->data['instance']["instances_id"]);
+    if (!$inventory) finish(false, ['code' => 'AUTH-ERROR', 'message' => 'No auth for inventory']);
+    $instanceID = $inventory['instances_id'];
 }
 
 if(!isset($_POST['other_instances_id'])) { //We want all manufacturers if we are migrating

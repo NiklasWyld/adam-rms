@@ -1,0 +1,38 @@
+<div class="card card-outline card-primary" id="custom-material-list" data-project="{{ project.projects_id }}" data-endpoint="{{ CONFIG.ROOTURL }}/api/projects/assets/custom.php">
+    <div class="card-header"><h3 class="card-title">Weitere Materialpositionen</h3></div>
+    <div class="card-body">
+        <p id="custom-material-error" class="text-danger" role="alert" hidden></p>
+        <div class="table-responsive"><table class="table table-striped table-sm">
+            <thead><tr><th>Material</th><th>Menge</th><th>Kategorie / Materialgruppe</th><th>Gepackt</th>{% if project.projectsTypes_config_finance %}<th>Gesamt nach Rabatt</th>{% endif %}<th>Aktionen</th></tr></thead>
+            <tbody id="custom-material-rows"></tbody>
+        </table></div>
+        <p id="custom-material-empty" class="text-muted">Keine weiteren Materialpositionen.</p>
+    </div>
+</div>
+<div class="modal fade" id="custom-material-modal" tabindex="-1" role="dialog" aria-labelledby="custom-material-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document"><form class="modal-content" id="custom-material-form">
+        <div class="modal-header"><h4 class="modal-title" id="custom-material-title">Individuelles Material hinzufügen</h4><button type="button" class="close" data-dismiss="modal" aria-label="Schließen"><span aria-hidden="true">&times;</span></button></div>
+        <div class="modal-body">
+            <p id="custom-material-form-error" class="text-danger" role="alert" hidden></p>
+            <div class="form-group"><label for="custom-material-name">Bezeichnung</label><input id="custom-material-name" name="name" class="form-control" maxlength="255" required></div>
+            <div class="form-row">
+                <div class="form-group col-sm-6"><label for="custom-material-quantity">Menge</label><input id="custom-material-quantity" name="quantity" class="form-control" type="number" min="0.001" max="1000000" step="0.001" value="1" required></div>
+                <div class="form-group col-sm-6"><label for="custom-material-unit">Einheit</label><input id="custom-material-unit" name="unit" class="form-control" maxlength="32" value="Stück" required></div>
+            </div>
+            <div class="form-group"><label for="custom-material-description">Beschreibung</label><textarea id="custom-material-description" name="description" class="form-control" maxlength="10000"></textarea></div>
+            <div class="form-row">
+                <div class="form-group col-sm-6"><label for="custom-material-category">Kategorie</label><select id="custom-material-category" name="category" class="form-control"></select></div>
+                <div class="form-group col-sm-6"><label for="custom-material-group">Materialgruppe</label><select id="custom-material-group" name="group" class="form-control"></select></div>
+            </div>
+            {% if project.projectsTypes_config_finance %}
+            <div class="form-row">
+                <div class="form-group col-sm-6"><label for="custom-material-price">Einzelpreis ({{ USERDATA.instance.instances_config_currency }})</label><input id="custom-material-price" name="unitPrice" class="form-control" type="number" min="0" max="1000000" step="0.01" value="0"><small class="form-text text-muted">Nettopreis je Einheit für das gesamte Projekt, wie ein individueller Materialpreis.</small></div>
+                <div class="form-group col-sm-6"><label for="custom-material-discount">Rabatt (%)</label><input id="custom-material-discount" name="discount" class="form-control" type="number" min="0" max="100" step="0.01" value="{{ project.projects_defaultDiscount }}"></div>
+            </div>
+            {% endif %}
+            <div class="form-group"><label for="custom-material-note">Interne Notiz</label><textarea id="custom-material-note" name="note" class="form-control" maxlength="10000"></textarea></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Speichern</button></div>
+    </form></div>
+</div>
+<script src="{{ CONFIG.ROOTURL }}/project/custom-material.js?v={{ customMaterialVersion }}"></script>

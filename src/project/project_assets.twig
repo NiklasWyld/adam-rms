@@ -66,7 +66,9 @@
         <div class="tab-content" id="asset-list-tabs-tabContent">
             <div class="tab-pane fade show active p-3" id="asset-list-tabs-home" role="tabpanel" aria-labelledby="asset-list-tabs-home-tab">
                 <p style="font-style: italic;">Wähle oben ein Unternehmen, um das zugeordnete Material anzuzeigen.</p>
-                <p>{{ (FINANCIALS.assetsAssigned|length + FINANCIALS.assetsAssignedSUB|length) }} Material{{ (FINANCIALS.assetsAssigned|length + FINANCIALS.assetsAssignedSUB|length) != 1 ? 's' }} zugeordnet zu {{ project.projects_name }} ({{FINANCIALS.mass|mass }})</p>
+                {% set positionCount = FINANCIALS.assetsAssigned|length + FINANCIALS.customMaterials|length %}
+                {% for instance in FINANCIALS.assetsAssignedSUB %}{% set positionCount = positionCount + instance.assets|length %}{% endfor %}
+                <p>{{ positionCount }} Materialposition{{ positionCount != 1 ? 'en' : '' }} zugeordnet zu {{ project.projects_name }} ({{FINANCIALS.mass|mass }})</p>
                 {% if project.projectsTypes_config_finance == 1 %}
                     <p>Für die Materialabrechnung gilt eine Projektdauer von {{ FINANCIALS['priceMaths']["weeks"] }} Woche{{ FINANCIALS['priceMaths']["weeks"] != 1 ? 'en' : '' }} und {{ FINANCIALS['priceMaths']["days"] }} Kennung{{ FINANCIALS['priceMaths']["days"] != 1 ? 's' : ''}} für die Preisberechnung.
                     {% if "PROJECTS:EDIT:DATES"|instancePermissions %}
@@ -369,3 +371,5 @@
         {% endif %}
     });
 </script>
+
+{% include 'project/twigIncludes/customMaterial.twig' %}

@@ -1,16 +1,33 @@
 <?php
 require_once __DIR__ . '/../../apiHeadSecure.php';
 require_once __DIR__ . '/../../../common/libs/bCMS/projectFinance.php';
+require_once __DIR__ . '/../../../common/libs/InventoryAccess.php';
 use Money\Currency;
 use Money\Money;
 
 if (!$AUTH->instancePermissionCheck("PROJECTS:PROJECT_ASSETS:CREATE:ASSIGN_AND_UNASSIGN") or !isset($_POST['projects_id'])) die("404");
 
-$DBLIB->where("projects.instances_id", $AUTH->data['instance_ids'], 'IN');
+$DBLIB->where("projects.instances_id", $AUTH->data['instance']['instances_id']);
 $DBLIB->where("projects.projects_deleted", 0);
 $DBLIB->where("projects.projects_id", $_POST['projects_id']);
 $project = $DBLIB->getone("projects", ["projects_id","projects_dates_deliver_start","projects_dates_deliver_end","projects_defaultDiscount","projects_name"]);
 if (!$project) finish(false,["message"=>"Project not found"]);
+if (!$AUTH->instancePermissionCheck('PROJECTS:VIEW')) finish(false, ['code' => 'AUTH-ERROR', 'message' => 'No auth for project']);
+
+// A single-asset caller may omit the owner for backwards compatibility; bulk adds are always scoped.
+$inventoryId = $_POST['inventory_instance_id'] ?? $AUTH->data['instance']['instances_id'];
+if (!isset($_POST['inventory_instance_id']) && isset($_POST['assets_id'])) {
+    $DBLIB->where('assets_id', $_POST['assets_id']); $DBLIB->where('assets_deleted', 0);
+    $owner = $DBLIB->getOne('assets', ['instances_id']);
+    if ($owner) $inventoryId = $owner['instances_id'];
+}
+$inventory = inventoryInstance($AUTH, $inventoryId, true);
+if (!$inventory) finish(false, ['code' => 'AUTH-ERROR', 'message' => 'No auth for inventory']);
+$quantity = null;
+if (isset($_POST['quantity'])) {
+    if (!is_scalar($_POST['quantity']) || !ctype_digit((string)$_POST['quantity']) || (int)$_POST['quantity'] < 1 || (int)$_POST['quantity'] > 10000) finish(false, ['message' => 'Invalid quantity']);
+    $quantity = (int)$_POST['quantity'];
+}
 
 if ($project["projects_dates_deliver_start"] == null or $project["projects_dates_deliver_end"] == null or (strtotime($project["projects_dates_deliver_start"]) >= strtotime($project["projects_dates_deliver_end"]))) finish(false,["message"=>"Please set the dates for the project before attempting to assign assets"]);
 
@@ -22,7 +39,7 @@ $assetRequiredFields = ["assetTypes_name","assets_tag","assets_id","assets_dayRa
 
 if (isset($_POST['assetGroups_id'])) {
     $DBLIB->where("(users_userid IS NULL OR users_userid = '" . $AUTH->data['users_userid'] . "')");
-    $DBLIB->where("instances_id",$AUTH->data['instance']["instances_id"]);
+    $DBLIB->where("instances_id",$inventory["instances_id"]);
     $DBLIB->where("assetGroups_id", $_POST['assetGroups_id']);
     $DBLIB->where("assetGroups_deleted",0);
     $group = $DBLIB->getOne("assetGroups",["assetGroups_id"]);
@@ -30,21 +47,26 @@ if (isset($_POST['assetGroups_id'])) {
 
     $DBLIB->where("FIND_IN_SET(" . $group['assetGroups_id'] . ", assets.assets_assetGroups)");
 } elseif (isset($_POST['assets_id'])) $DBLIB->where("assets_id", $_POST['assets_id']);
-elseif (isset($_POST['assetTypes_id'])) $DBLIB->where("assets.assetTypes_id", $_POST['assetTypes_id']);
-elseif ($AUTH->instancePermissionCheck("PROJECTS:PROJECT_ASSETS:CREATE:ASSIGN_ALL_BUSINESS_ASSETS")) {
+elseif (isset($_POST['assetTypes_id'])) {
+    $DBLIB->where("assets.assetTypes_id", $_POST['assetTypes_id']);
+    $DBLIB->where("assets.assets_linkedTo", null, 'IS');
+}
+elseif ($AUTH->instancePermissionCheck("PROJECTS:PROJECT_ASSETS:CREATE:ASSIGN_ALL_BUSINESS_ASSETS") && in_array("PROJECTS:PROJECT_ASSETS:CREATE:ASSIGN_ALL_BUSINESS_ASSETS", $inventory['permissions'] ?? [], true)) {
     $DBLIB->where("(assets_linkedTo IS NULL)"); //We'll handle linked assets later in the script but for now add all assets
-    $DBLIB->where("assets.instances_id", $AUTH->data['instance']['instances_id']);
+    $DBLIB->where("assets.instances_id", $inventory['instances_id']);
 } else finish(false,["message"=>"Cannot add all assets"]);
 $DBLIB->where("(assets.assets_endDate IS NULL OR assets.assets_endDate >= '" . $project["projects_dates_deliver_end"] . "')");
-$DBLIB->where("assets.instances_id", $AUTH->data['instance_ids'], 'IN');
+$DBLIB->where("assets.instances_id", $inventory['instances_id']);
 $DBLIB->where("assets_deleted", 0);
 $DBLIB->join("assetTypes","assets.assetTypes_id=assetTypes.assetTypes_id", "LEFT");
+$DBLIB->orderBy("assets.assets_tag", "ASC");
 $assetIDs = $DBLIB->get("assets", null, $assetRequiredFields);
 
 function linkedAssets($assetId,$linkCount) {
-    global $DBLIB,$assetsToProcess,$assetRequiredFields,$project,$assetsLinked;
+    global $DBLIB,$assetsToProcess,$assetRequiredFields,$project,$assetsLinked,$inventory;
     array_push($assetsLinked,$assetId);
     $DBLIB->where("assets.assets_linkedTo", $assetId);
+    $DBLIB->where("assets.instances_id", $inventory['instances_id']);
     $DBLIB->where("assets.assets_id", $assetsLinked, "NOT IN"); // Make sure an asset is not double counted
     $DBLIB->where("assets.assets_deleted", 0);
     $DBLIB->where("(assets.assets_endDate IS NULL OR assets.assets_endDate >= '" . $project["projects_dates_deliver_end"] . "')");
@@ -65,7 +87,17 @@ foreach ($assetIDs as $asset) {
 }
 $assetsFailed = [];
 $assetsProcessing = [];
+$assigned = [];
+$rootsAdded = 0;
 foreach ($assetsToProcess as $asset) {
+    if ($asset['linkedto'] !== false && empty($assetsProcessing[$asset['linkedto']]['insertedid'])) {
+        $assetsProcessing[] = $asset;
+        continue;
+    }
+    if ($asset['linkedto'] === false && $quantity !== null && $rootsAdded >= $quantity) {
+        $assetsProcessing[] = $asset;
+        continue;
+    }
     $DBLIB->where("assets_id", $asset['assets_id']);
     $DBLIB->where("assetsAssignments.assetsAssignments_deleted", 0);
     $DBLIB->join("projects", "assetsAssignments.projects_id=projects.projects_id", "LEFT");
@@ -103,6 +135,8 @@ foreach ($assetsToProcess as $asset) {
             if ($insertData['assetsAssignments_discount'] > 0) $projectFinanceCacher->adjust('projectsFinanceCache_equiptmentDiscounts', $price->subtract($price->multiply(1 - ($insertData['assetsAssignments_discount'] / 100))));
 
             $asset['insertedid'] = $insert;
+            $assigned[] = (int)$asset['assets_id'];
+            if ($asset['linkedto'] === false) $rootsAdded++;
 
             $usersNotified = []; //If user follows multiple groups which this asset is in they'll be notified multiple times otherwise
             foreach (explode(",",$asset['assets_assetGroups']) as $group) {
@@ -122,7 +156,7 @@ foreach ($assetsToProcess as $asset) {
     }
     $assetsProcessing[] = $asset;
 }
-if ($projectFinanceCacher->save()) finish(true, null, ["failed" => $assetsFailed]);
+if ($projectFinanceCacher->save()) finish(true, null, ["failed" => $assetsFailed, "assigned" => $assigned, "assignedQuantity" => $rootsAdded]);
 else finish(false,["message"=>"Finance Cacher Save failed"]);
 
 /** @OA\Post(

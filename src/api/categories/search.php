@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../apiHeadSecure.php';
+require_once __DIR__ . '/../../common/libs/InventoryAccess.php';
 
 if (isset($_POST['other_instances_id'])) {
     //For Asset Migration, we want the categories that are in the instance we are migrating to
@@ -13,10 +14,12 @@ if (isset($_POST['other_instances_id'])) {
     $instanceID = $_POST['other_instances_id'];
 } else {
     //We want the categories that are in the current instance
-    $instanceID = $AUTH->data['instance']["instances_id"];
+    $inventory = inventoryInstance($AUTH, $_POST['instance_id'] ?? $AUTH->data['instance']["instances_id"]);
+    if (!$inventory) finish(false, ['code' => 'AUTH-ERROR', 'message' => 'No auth for inventory']);
+    $instanceID = $inventory['instances_id'];
 }
 
-if($instanceID == $AUTH->data['instance']["instances_id"]) { // For transfering assets between instances, don't include the subquery
+if (!isset($_POST['other_instances_id'])) { // For transfering assets between instances, don't include the subquery
     $assetCategories= $DBLIB->subQuery();
     $assetCategories->where("assets.instances_id",$instanceID);
     $assetCategories->where("assets_deleted",0);

@@ -1,5 +1,11 @@
 <?php 
 require_once __DIR__ . '/common/headSecure.php';
+require_once __DIR__ . '/common/libs/InventoryAccess.php';
+
+$inventory = inventoryInstance($AUTH, $_GET['instance_id'] ?? $AUTH->data['instance']['instances_id'], !empty($_GET['project']));
+if (!$inventory) die($TWIG->render('404.twig', $PAGEDATA));
+$PAGEDATA['inventoryInstances'] = array_values(array_filter($AUTH->data['instances'], fn($instance) =>
+    inventoryInstance($AUTH, $instance['instances_id'], !empty($_GET['project']))));
 
 $scriptStartTime = microtime (true);
 
@@ -14,7 +20,7 @@ if (count($dates) == 2) {
 
 $DBLIB->setTrace(true, $_SERVER['SERVER_ROOT']);
 $SEARCH = [
-    "INSTANCE_ID" => in_array($_GET['instance_id'],$AUTH->data['instance_ids']) ? $_GET['instance_id'] : $AUTH->data['instance']['instances_id'],
+    "INSTANCE_ID" => $inventory['instances_id'],
     "PROJECT_ID" => $_GET['project'] ?: false,
     "PROJECT_REFERER" => $_GET['project_referer'] ?: false,
     "PAGE" =>  $_GET['page'] ? intval($_GET['page']) : 1,
@@ -57,17 +63,16 @@ $SEARCH['INSTANCE'] = $DBLIB->getone("instances",['instances_id','instances_conf
 if (!$SEARCH['INSTANCE']) die($TWIG->render('404.twig', $PAGEDATA));
 
 //Evaluate dates or project
-if ($SEARCH['PROJECT_ID'] and $AUTH->instancePermissionCheck("PROJECTS:PROJECT_ASSETS:CREATE:ASSIGN_AND_UNASSIGN")) {
+if ($SEARCH['PROJECT_ID']) {
+    if (!$AUTH->instancePermissionCheck("PROJECTS:VIEW") || !$AUTH->instancePermissionCheck("PROJECTS:PROJECT_ASSETS:CREATE:ASSIGN_AND_UNASSIGN")) die($TWIG->render('404.twig', $PAGEDATA));
     $DBLIB->where("projects_id", $SEARCH['PROJECT_ID']);
     $DBLIB->where("projects.instances_id", $AUTH->data['instance']['instances_id']);
     $DBLIB->where("projects.projects_deleted", 0);
     $DBLIB->where("projects.projects_dates_deliver_start",NULL,"IS NOT");
     $DBLIB->where("projects.projects_dates_deliver_end",NULL,"IS NOT");
     $thisProject = $DBLIB->getone("projects",["projects_name", "projects_dates_deliver_start","projects_dates_deliver_end"]);
-    if (!$thisProject) {
-        $dateStart = false;
-        $dateEnd = false;
-    } else {
+    if (!$thisProject) die($TWIG->render('404.twig', $PAGEDATA));
+    else {
         $dateStart = strtotime($thisProject['projects_dates_deliver_start']);
         $dateEnd = strtotime($thisProject['projects_dates_deliver_end']);
         $RETURN['PROJECT']['ID'] = $SEARCH['PROJECT_ID'];
@@ -227,7 +232,12 @@ foreach ($assets as $asset) {
                 // If a project is being searched for specifically then we need to check if the asset is assigned to that project or if it is assigned to another project
                 $DBLIB->where("(projectsStatuses.projectsStatuses_assetsReleased = 0 OR projects.projects_id = '" . $RETURN['PROJECT']['ID'] . "')");
             } else $DBLIB->where("projectsStatuses.projectsStatuses_assetsReleased", 0);
-            $tag['assignment'] = $DBLIB->get("assetsAssignments", null, ["assetsAssignments.assetsAssignments_id", "assetsAssignments.projects_id", "projects.projects_name"]);
+            $tag['assignment'] = $DBLIB->get("assetsAssignments", null, ["assetsAssignments.assetsAssignments_id", "assetsAssignments.projects_id", "projects.projects_name", "projects.instances_id"]);
+            foreach ($tag['assignment'] as &$assignment) {
+                if (!inventoryInstance($AUTH, $assignment['instances_id'])) $assignment = ['projects_id' => 0, 'projects_name' => 'Anderweitig belegt'];
+                unset($assignment['instances_id']);
+            }
+            unset($assignment);
         }
         $tag['flagsblocks'] = assetFlagsAndBlocks($tag['assets_id']);
         if ($tag['assignment'] or $tag['flagsblocks']['COUNT']['BLOCK'] > 0) $asset['countBlocked']++;
@@ -280,4 +290,5 @@ if (count($SEARCH['TERMS']['CATEGORY']) > 0) {
 
 $RETURN['SEARCH'] = $SEARCH;
 $PAGEDATA['searchResults'] = $RETURN;
+$PAGEDATA['SEARCH'] = $SEARCH;
 echo $TWIG->render('assets.twig', $PAGEDATA);

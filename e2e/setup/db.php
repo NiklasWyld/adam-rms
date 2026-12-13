@@ -29,6 +29,7 @@ $children = [ // table => SQL picking the rows that belong to the business throu
     "assetsBarcodes" => "assets_id IN (SELECT assets_id FROM assets WHERE instances_id = ?)",
     "assetsBarcodesScans" => "assetsBarcodes_id IN (SELECT assetsBarcodes_id FROM assetsBarcodes JOIN assets USING (assets_id) WHERE instances_id = ?)",
     "assetsAssignments" => "projects_id IN (SELECT projects_id FROM projects WHERE instances_id = ?)",
+    "projectMaterials" => "projects_id IN (SELECT projects_id FROM projects WHERE instances_id = ?)",
     "projectsNotes" => "projects_id IN (SELECT projects_id FROM projects WHERE instances_id = ?)",
     "payments" => "projects_id IN (SELECT projects_id FROM projects WHERE instances_id = ?)",
     "projectsFinanceCache" => "projects_id IN (SELECT projects_id FROM projects WHERE instances_id = ?)",
@@ -48,6 +49,8 @@ $children = [ // table => SQL picking the rows that belong to the business throu
 $snapshot = ["data" => ["instances" => rows("SELECT * FROM instances WHERE instances_id = ?", [$instance])]];
 foreach ($byInstance as $table) $snapshot["data"][$table] = rows("SELECT * FROM `$table` WHERE instances_id = ?", [$instance]);
 foreach ($children as $table => $where) $snapshot["data"][$table] = rows("SELECT * FROM `$table` WHERE $where", [$instance]);
+// Position changes can change MySQL's subquery plan without changing any user records.
+usort($snapshot["data"]["users"], fn($a, $b) => $a['users_userid'] <=> $b['users_userid']);
 foreach ($snapshot["data"]["users"] as &$user) unset($user["users_selectedInstanceIDLast"]);
 // History shown on the project and maintenance job pages: some requests (quick comments, re-setting a value) only show up here
 $snapshot["history"] = rows("SELECT auditLog_id, auditLog_actionType, auditLog_actionData, users_userid, projects_id, auditLog_targetID FROM auditLog

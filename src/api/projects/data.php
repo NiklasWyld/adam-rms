@@ -1,6 +1,7 @@
 <?php
 if (basename(__FILE__) == basename($_SERVER["SCRIPT_FILENAME"])) require_once __DIR__ . '/../apiHeadSecure.php'; //Only if it wasn't included from somewhere else
 require_once __DIR__ . '/../../common/libs/bCMS/projectFinance.php';
+require_once __DIR__ . '/../../common/libs/ProjectCustomMaterial.php';
 use Money\Currencies\ISOCurrencies;
 use Money\Currency;
 use Money\Money;
@@ -175,6 +176,16 @@ function projectFinancials($project) {
             $return['assetsAssignedSUB'][$instanceid]['assets'][$key]['totals']['formattedMass'] = number_format($return['assetsAssignedSUB'][$instanceid]['assets'][$key]['totals']['mass'], 2, '.', '') . "kg";
         }
     }
+
+    $custom = new ProjectCustomMaterial($DBLIB, (int)$project['instances_id'], (int)$AUTH->data['users_userid']);
+    $return['customMaterials'] = $custom->items((int)$project['projects_id']);
+    foreach ($return['customMaterials'] as &$item) {
+        $item += ProjectCustomMaterial::amounts($item, new Currency($AUTH->data['instance']['instances_config_currency']));
+        $return['prices']['subTotal'] = $return['prices']['subTotal']->add($item['price']);
+        $return['prices']['discounts'] = $return['prices']['discounts']->add($item['price']->subtract($item['discountPrice']));
+        $return['prices']['total'] = $return['prices']['total']->add($item['discountPrice']);
+    }
+    unset($item);
 
     $return['payments']['subTotal'] = $return['prices']['total']->add($return['payments']['sales']['total'],$return['payments']['subHire']['total'],$return['payments']['staff']['total']);
     $return['payments']['total'] = $return['payments']['subTotal']->subtract($return['payments']['received']['total']);

@@ -11,6 +11,7 @@ final class ProjectInvoicePdf
         'invoice' => ['title' => 'Rechnung', 'file' => 'rechnung', 'id' => 20, 'path' => 'uploads/PROJECT_INVOICES'],
         'quote' => ['title' => 'Angebot', 'file' => 'angebot', 'id' => 21, 'path' => 'uploads/PROJECT_QUOTES'],
         'deliveryNote' => ['title' => 'Lieferschein', 'file' => 'lieferschein', 'id' => 22, 'path' => 'uploads/PROJECT_DELIVERY_NOTES'],
+        'returnNote' => ['title' => 'Rücklieferschein', 'file' => 'ruecklieferschein', 'id' => 22, 'path' => 'uploads/PROJECT_DELIVERY_NOTES'],
     ];
 
     private static function date(string $value): ?DateTimeImmutable
@@ -102,6 +103,21 @@ final class ProjectInvoicePdf
             $result['rows'][] = self::row('Materialmiete', $item['name'], $item['quantity'], $item['unit'], $total);
             $sum = $sum->add($total);
         }
+        foreach ($financials['customMaterials'] ?? [] as $material) {
+            $name = trim((string)$material['name']);
+            $quantity = $material['quantity'];
+            if ($name === '' || !is_numeric($quantity) || $quantity <= 0) {
+                $errors[] = 'Bei mindestens einer Materialposition fehlen eine eindeutige Bezeichnung oder eine gültige Menge.';
+            }
+            $unit = $material['discountUnitPrice'];
+            $total = $material['discountPrice'];
+            if (is_numeric($quantity) && !$unit->multiply((string)$quantity)->equals($total)) {
+                $errors[] = 'Einzelpreis und Menge einer Materialposition ergeben nicht deren Positionssumme.';
+            }
+            $result['rows'][] = self::row($material['categoryName'] ?: 'Materialmiete', $name, $quantity, $unit, $total,
+                (string)$material['description'], (string)$material['unit']);
+            $sum = $sum->add($total);
+        }
         foreach (['subHire' => 'Zumietung', 'sales' => 'Verkauf', 'staff' => 'Personal'] as $key => $label) {
             foreach ($financials['payments'][$key]['ledger'] as $payment) {
                 $name = trim((string)$payment['payments_comment']);
@@ -130,9 +146,10 @@ final class ProjectInvoicePdf
         return $result + ['errors' => array_values(array_unique($errors))];
     }
 
-    private static function row(string $category, string $name, $quantity, Money $unit, Money $total): array
+    private static function row(string $category, string $name, $quantity, Money $unit, Money $total, string $description = '', string $quantityUnit = ''): array
     {
         return ['category' => $category, 'name' => $name, 'quantity' => $quantity,
-            'unit' => PdfFormat::money($unit), 'total' => PdfFormat::money($total)];
+            'unit' => PdfFormat::money($unit), 'total' => PdfFormat::money($total),
+            'description' => $description, 'quantityUnit' => $quantityUnit];
     }
 }
